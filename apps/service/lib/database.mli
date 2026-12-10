@@ -24,7 +24,7 @@ val live :
 
 module For_test : sig
   type fetch_result =
-    [ `Not_modified | `Fetched of string option | `Failed of string ]
+    [ `Not_modified | `Fetched of (string option * string option) | `Failed of string ]
 
   type refresh_result = [ `Not_modified | `Replaced | `Failed of string ]
 
@@ -65,6 +65,8 @@ val narrative_image_asset_reverse_references :
 
 val narrative_media_asset_reverse_references :
   t -> string -> string -> string -> (Model.narrative_media_asset_reverse_references, error) result Lwt.t
+
+val home_update : t -> string -> (Model.home_update, error) result Lwt.t
 
 val movements : t -> string -> (Model.movement list, error) result Lwt.t
 

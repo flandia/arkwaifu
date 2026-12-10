@@ -39,6 +39,7 @@ generation remains available, and becomes unavailable when the reader is closed.
 | `GET /api/:locale/orphans` | All orphan narrative assets for one locale |
 | `GET /api/:locale/search?q=...` | Up to 100 ranked metadata results |
 | `GET /api/:locale/scores` | Movement summaries |
+| `GET /api/:locale/home-update` | Three latest populated Score Sections and database publication time |
 | `GET /api/:locale/scores/:movement-id` | Movement and ordered items |
 | `GET /api/:locale/scores/:movement-id/:section-id` | Section detail |
 | `GET /api/:locale/scores/:movement-id/:section-id/:story-id` | Score Story detail |
@@ -52,6 +53,17 @@ generation remains available, and becomes unavailable when the reader is closed.
 Archive categories are `events`, `operator-record`, `integrated-strategies`,
 `reclamation-algorithm`, and `others`. The old Artwork, Source Layer, media,
 and unreferenced routes do not exist.
+
+### Homepage update
+
+`latestSections` lists up to three Sections with stories in the requested locale.
+The list is ordered by upstream year and within-year position, newest first,
+with ties resolved by Section ID ascending. Each entry contains `id`, `movementID`
+(the canonical placement), `name`, `type`, and a nullable `keyVisualUrl`.
+A locale with no populated Sections returns an empty list.
+
+`databaseUpdatedAt` is the HTTP-date from the database object's `Last-Modified`
+header for the generation serving this response. It is `null` when unavailable.
 
 ## Asset model
 

@@ -698,6 +698,24 @@ let contains text fragment =
   in
   length = 0 || loop 0
 
+let test_latest_sections () =
+  with_database ~after:{|
+    CREATE TEMP TABLE additions (id TEXT, year INTEGER, sequence INTEGER, position INTEGER);
+    INSERT INTO additions VALUES ('b', 1, 1, 2), ('c', 2, 1, 3), ('d', 1, 2, 4), ('empty', 3, 1, 5);
+    INSERT INTO story_collections SELECT 'CN', 'section:' || id, 'section' FROM additions;
+    INSERT INTO sections (locale, section_id, collection_id, section_type, name,
+                          sort_by_year, sort_within_year, description, has_video)
+      SELECT 'CN', id, 'section:' || id, 'vignette', id, year, sequence, '', 0 FROM additions;
+    INSERT INTO movement_locations (locale, movement_id, location_id, position, location_type,
+                                    sort_id, start_time, section_id)
+      SELECT 'CN', 'movement-a', id, position, 'story_set', position, 0, id FROM additions;
+    INSERT INTO stories SELECT 'CN', id, 'section:' || id, 'before', '', '', id, '', '', 0
+      FROM additions WHERE id <> 'empty';
+  |} @@ fun database ->
+  let update = Lwt_main.run (Database.home_update database "CN") |> require_ok "home update" in
+  Alcotest.(check (list string)) "three newest populated sections in order"
+    ["c"; "d"; "b"] (List.map (fun (s : Model.latest_section) -> s.id) update.latest_sections)
+
 let test_http_contract () =
   with_database @@ fun database ->
   let handler =
@@ -719,6 +737,11 @@ let test_http_contract () =
     [ "pool"; "db"; "json" ];
   let scores_json = response_json scores in
   let open Yojson.Safe.Util in
+  let update locale = response handler ("/api/" ^ locale ^ "/home-update") |> response_json in
+  let latest = update "CN" |> member "latestSections" |> index 0 in
+  Alcotest.(check string) "latest section" "section-a" (latest |> member "id" |> to_string);
+  Alcotest.(check string) "canonical movement" "movement-a" (latest |> member "movementID" |> to_string);
+  Alcotest.(check bool) "no section in locale" true (update "EN" |> member "latestSections" = `List []);
   Alcotest.(check int)
     "score collection count" 1
     (scores_json |> index 0 |> member "sectionCount" |> to_int);
@@ -1028,9 +1051,9 @@ let test_live_refresh () =
   let responses =
     ref
       [
-        `Database (Some "generation-1");
+        `Database (Some "generation-1", Some "Sun, 01 Nov 2026 00:00:00 GMT");
         `Not_modified;
-        `Database (Some "generation-2");
+        `Database (Some "generation-2", Some "Mon, 02 Nov 2026 00:00:00 GMT");
         `Invalid;
       ]
   in
@@ -1043,16 +1066,16 @@ let test_live_refresh () =
         responses := rest;
         match response with
         | `Not_modified -> Lwt.return `Not_modified
-        | `Database etag ->
+        | `Database metadata ->
             copy_file source destination;
-            Lwt.return (`Fetched etag)
+            Lwt.return (`Fetched metadata)
         | `Invalid ->
             copy_file source destination;
             let raw = Sqlite3.db_open destination in
             Fun.protect
               ~finally:(fun () -> ignore (Sqlite3.db_close raw))
               (fun () -> execute raw "PRAGMA user_version = 1");
-            Lwt.return (`Fetched (Some "invalid")))
+            Lwt.return (`Fetched (Some "invalid", Some "Tue, 03 Nov 2026 00:00:00 GMT")))
   in
   match
     Lwt_main.run
@@ -1079,6 +1102,10 @@ let test_live_refresh () =
         (match Lwt_main.run (controlled.refresh_once ()) with
         | `Failed _ -> true
         | _ -> false);
+      let update = Lwt_main.run (Database.home_update controlled.database "CN")
+        |> require_ok "home update after rejected refresh" in
+      Alcotest.(check (option string)) "timestamp belongs to serving generation"
+        (Some "Mon, 02 Nov 2026 00:00:00 GMT") update.database_updated_at;
       Lwt_main.run (Database.movements controlled.database "CN")
       |> require_ok "movement after rejected refresh" |> ignore;
       Lwt_main.run (Database.health controlled.database)
@@ -1100,7 +1127,7 @@ let test_live_rejects_initial_schema () =
     Fun.protect
       ~finally:(fun () -> ignore (Sqlite3.db_close raw))
       (fun () -> execute raw "PRAGMA user_version = 1");
-    Lwt.return (`Fetched None)
+    Lwt.return (`Fetched (None, None))
   in
   Alcotest.(check bool)
     "unsupported schema fails startup" true
@@ -1118,7 +1145,7 @@ let test_live_rejects_missing_required_schema () =
     Fun.protect
       ~finally:(fun () -> ignore (Sqlite3.db_close raw))
       (fun () -> execute raw "ALTER TABLE stories RENAME COLUMN text TO old_text");
-    Lwt.return (`Fetched None)
+    Lwt.return (`Fetched (None, None))
   in
   Alcotest.(check bool)
     "missing required schema fails startup" true
@@ -1139,7 +1166,7 @@ let test_live_rejects_incomplete_refresh () =
         ~finally:(fun () -> ignore (Sqlite3.db_close raw))
         (fun () -> execute raw "DROP TABLE narrative_media_assets"));
     initial := false;
-    Lwt.return (`Fetched None)
+    Lwt.return (`Fetched (None, None))
   in
   let controlled =
     match Lwt_main.run
@@ -1171,7 +1198,7 @@ let test_refreshes_are_serialized () =
     copy_file source destination;
     Lwt.pause () >|= fun () ->
     decr active;
-    `Fetched None
+    `Fetched (None, None)
   in
   match
     Lwt_main.run
@@ -1191,7 +1218,7 @@ let test_refresh_preserves_active_readers () =
   with_temporary_directory @@ fun cache_dir ->
   let fetch ~etag:_ ~destination =
     copy_file source destination;
-    Lwt.return (`Fetched None)
+    Lwt.return (`Fetched (None, None))
   in
   match Lwt_main.run
     (Database.For_test.live ~fetch ~cache_dir ~download_timeout_seconds:5.) with
@@ -1246,7 +1273,7 @@ let test_health_under_saturation () =
   with_temporary_directory @@ fun cache_dir ->
   let fetch ~etag:_ ~destination =
     copy_file source destination;
-    Lwt.return (`Fetched None)
+    Lwt.return (`Fetched (None, None))
   in
   let controlled =
     Lwt_main.run
@@ -1284,6 +1311,7 @@ let () =
         [
           Alcotest.test_case "Score and Archive contract" `Quick
             test_database_contract;
+          Alcotest.test_case "latest Sections" `Quick test_latest_sections;
           Alcotest.test_case "literal search context" `Quick
             test_search_literal_context;
           Alcotest.test_case "anime prefix boundaries" `Quick

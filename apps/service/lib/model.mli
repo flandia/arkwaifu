@@ -166,6 +166,19 @@ type gallery_summary = {
   preview_asset_object_keys : string list;
 }
 
+type latest_section = {
+  id : string;
+  name : string;
+  section_type : string;
+  movement_id : string;
+  key_visual_object_key : string option;
+}
+
+type home_update = {
+  latest_sections : latest_section list;
+  database_updated_at : string option;
+}
+
 type movement = {
   id : string;
   name : string;
@@ -332,6 +345,7 @@ val story_summary_json :
 val story_detail_json : object_base_url:string -> story_detail -> Yojson.Safe.t
 val narrative_media_asset_json : object_base_url:string -> narrative_media_asset -> Yojson.Safe.t
 val narrative_media_asset_reverse_references_json : narrative_media_asset_reverse_references -> Yojson.Safe.t
+val home_update_json : object_base_url:string -> home_update -> Yojson.Safe.t
 val movement_json : object_base_url:string -> movement -> Yojson.Safe.t
 val movement_detail_json :
   object_base_url:string -> movement_detail -> Yojson.Safe.t

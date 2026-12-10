@@ -27,6 +27,7 @@ type t = {
     string -> string -> string -> (Model.narrative_image_asset_reverse_references, error) result Lwt.t;
   narrative_media_asset_reverse_references :
     string -> string -> string -> (Model.narrative_media_asset_reverse_references, error) result Lwt.t;
+  home_update : string -> (Model.home_update, error) result Lwt.t;
   movements : string -> (Model.movement list, error) result Lwt.t;
   movement : string -> string -> (Model.movement_detail, error) result Lwt.t;
   section :
@@ -542,6 +543,23 @@ module Query = struct
               AND reference.asset_id = ?
           )
         ORDER BY archive.position
+      |}
+
+  let latest_sections =
+    (string ->* t5 string string string string (option string))
+      {|
+        SELECT s.section_id, s.name, s.section_type, l.movement_id, kv.object_key
+        FROM sections AS s
+        JOIN movement_locations AS l
+          ON l.locale = s.locale AND l.section_id = s.section_id
+         AND l.location_type = 'story_set'
+        LEFT JOIN presentation_image_assets AS kv
+          ON kv.category = 'key-visual' AND kv.asset_id = s.key_visual_asset_id
+        WHERE s.locale = ? AND EXISTS (
+          SELECT 1 FROM stories WHERE locale = s.locale AND collection_id = s.collection_id
+        )
+        ORDER BY s.sort_by_year DESC, s.sort_within_year DESC, s.section_id
+        LIMIT 3
       |}
 
   let movements =
@@ -1870,7 +1888,7 @@ let decode_error label exception_ =
 let decode_result label callback =
   try Ok (callback ()) with exception_ -> Error (decode_error label exception_)
 
-let sqlite_with_pool_observer ~on_acquire path =
+let sqlite_with_pool_observer ?last_modified ~on_acquire path =
   let pool_config = Caqti_pool_config.create ~max_size:10 () in
   match Caqti_lwt_unix.connect_pool ~pool_config (sqlite_uri path) with
   | Error error -> Error (Caqti_error.show error)
@@ -2232,6 +2250,16 @@ let sqlite_with_pool_observer ~on_acquire path =
                       List.map (fun raw -> decode_parent (Json.parse raw))
                         collection_raws;
                   })
+      in
+      let home_update locale =
+        use (fun (module Db) -> Db.collect_list Query.latest_sections locale)
+        >|= Result.map (fun rows ->
+            let latest_sections = List.map
+              (fun (id, name, section_type, movement_id, key_visual_object_key) ->
+                Model.{ id; name; section_type; movement_id; key_visual_object_key })
+              rows
+            in
+            Model.{ latest_sections; database_updated_at = last_modified })
       in
       let movements locale =
         use (fun (module Db) -> Db.collect_list Query.movements locale)
@@ -2694,6 +2722,7 @@ let sqlite_with_pool_observer ~on_acquire path =
           orphan_narrative_media_assets;
           narrative_image_asset_reverse_references;
           narrative_media_asset_reverse_references;
+          home_update;
           movements;
           movement;
           section;
@@ -2739,7 +2768,7 @@ type generation = {
 }
 
 type fetch_result =
-  [ `Not_modified | `Fetched of string option | `Failed of string ]
+  [ `Not_modified | `Fetched of (string option * string option) | `Failed of string ]
 
 let http_fetch ~url ~etag ~destination =
   let headers =
@@ -2755,7 +2784,8 @@ let http_fetch ~url ~etag ~destination =
           Cohttp_lwt.Body.to_stream body
           |> Lwt_stream.iter_s (Lwt_io.write channel))
       >|= fun () ->
-      `Fetched (Cohttp.Header.get (Cohttp.Response.headers response) "etag")
+      let headers = Cohttp.Response.headers response in
+      `Fetched (Cohttp.Header.get headers "etag", Cohttp.Header.get headers "last-modified")
   | status ->
       Cohttp_lwt.Body.drain_body body >|= fun () ->
       `Failed
@@ -2784,9 +2814,9 @@ let download_generation ~fetch ~cache_dir ~counter ~etag ~timeout_seconds =
     fetch ~etag ~destination:part >>= function
     | `Not_modified -> Lwt.return `Not_modified
     | `Failed error -> cleanup error
-    | `Fetched response_etag -> (
+    | `Fetched (response_etag, last_modified) -> (
         Sys.rename part path;
-        match sqlite path with
+        match sqlite_with_pool_observer ?last_modified ~on_acquire:(fun () -> ()) path with
         | Error error -> cleanup ("cannot open downloaded database: " ^ error)
         | Ok database -> (
             candidate := Some database;
@@ -2929,6 +2959,8 @@ let start_live ~fetch ~cache_dir ~download_timeout_seconds =
             narrative_media_asset_reverse_references =
               (fun locale kind id ->
                 with_current (fun value -> value.narrative_media_asset_reverse_references locale kind id));
+            home_update =
+              (fun locale -> with_current (fun value -> value.home_update locale));
             movements =
               (fun locale -> with_current (fun value -> value.movements locale));
             movement =
@@ -3040,7 +3072,7 @@ module For_test = struct
                   refresh_once ~fetch ~cache_dir ~download_timeout_seconds state);
             })
 
-  let sqlite_with_pool_observer = sqlite_with_pool_observer
+  let sqlite_with_pool_observer ~on_acquire path = sqlite_with_pool_observer ~on_acquire path
 end
 
 let close (database : t) = database.close ()
@@ -3064,6 +3096,7 @@ let narrative_image_asset_reverse_references (database : t) locale category id =
 let narrative_media_asset_reverse_references (database : t) locale kind id =
   database.narrative_media_asset_reverse_references locale kind id
 
+let home_update (database : t) locale = database.home_update locale
 let movements (database : t) locale = database.movements locale
 let movement (database : t) locale id = database.movement locale id
 

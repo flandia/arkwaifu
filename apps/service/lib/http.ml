@@ -235,6 +235,10 @@ let routes ?china_object_base_url ~database ~object_base_url =
                  >>= respond
                        (Model.presentation_asset_detail_json
                           ~object_base_url)));
+         Dream.get "/api/:locale/home-update" (fun request ->
+             with_locale request (fun locale ->
+                 Database.home_update database locale
+                 >>= respond (Model.home_update_json ~object_base_url:(object_url request))));
          Dream.get "/api/:locale/search" (fun request ->
              let object_base_url = object_url request in
              with_locale request (fun locale ->

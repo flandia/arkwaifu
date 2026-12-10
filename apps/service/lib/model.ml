@@ -164,6 +164,19 @@ type gallery_summary = {
   preview_asset_object_keys : string list;
 }
 
+type latest_section = {
+  id : string;
+  name : string;
+  section_type : string;
+  movement_id : string;
+  key_visual_object_key : string option;
+}
+
+type home_update = {
+  latest_sections : latest_section list;
+  database_updated_at : string option;
+}
+
 type movement = {
   id : string;
   name : string;
@@ -713,6 +726,22 @@ let gallery_summary_json ~object_base_url (summary : gallery_summary) =
                  `String (thumbnail_content_url ~object_base_url object_key))
                summary.preview_asset_object_keys) );
       ])
+
+let home_update_json ~object_base_url (update : home_update) =
+  let section_json (section : latest_section) =
+    `Assoc [
+      ("id", `String section.id);
+      ("name", `String section.name);
+      ("type", `String section.section_type);
+      ("movementID", `String section.movement_id);
+      ("keyVisualUrl", option_string
+         (Option.map (content_url ~object_base_url) section.key_visual_object_key));
+    ]
+  in
+  `Assoc [
+    ("latestSections", `List (List.map section_json update.latest_sections));
+    ("databaseUpdatedAt", option_string update.database_updated_at);
+  ]
 
 let movement_fields ~object_base_url (movement : movement) =
   [
