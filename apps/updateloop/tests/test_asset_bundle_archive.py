@@ -64,6 +64,18 @@ def _mock_artwork_client(
     )
 
 
+@pytest.mark.parametrize(
+    ("name", "filename"),
+    [
+        ("arts/ui/mixstory/common.802591.ab", "arts_ui_mixstory_common.802591.dat"),
+        ("avg/bg/intro#1.ab", "avg_bg_intro__1.dat"),
+        ("catalog.idx", "catalog.dat"),
+    ],
+)
+def test_cdn_wrapper_filename(name, filename):
+    assert artwork_module._resource_filename(name) == filename
+
+
 def test_archive_manifest_accepts_short_anon_digest():
     resources = UpstreamArtworkBuilder._parse_all_resources(
         {
@@ -140,13 +152,14 @@ async def test_first_archive_builds_full_history_then_resumes_from_last_manifest
     requests.clear()
     versions["v3"] = {
         "a.ab": b"a-v3",
-        "nested/b.ab": b"b-v2",
+        "nested/b.802591.ab": b"b-v2",
         "c.ab": b"c-v2",
     }
     await builder.archive_history(("v1", "v2", "v3"), archive)
 
-    assert requests == ["v3/hot_update_list.json", "v3/a.dat"]
+    assert sorted(requests) == ["v3/a.dat", "v3/hot_update_list.json", "v3/nested_b.802591.dat"]
     assert "v3/a.dat" in archive.objects
+    assert "v3/nested_b.802591.dat" in archive.objects
     assert "v3/hot_update_list.json" in archive.objects
 
 

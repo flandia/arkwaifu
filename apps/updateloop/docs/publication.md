@@ -72,6 +72,8 @@ The Windows client supplies CRI USM containers for the animated Main Theme backg
 
 An incremental asset manifest overlays Narrative Images, Materials, Presentation images, and Presentation videos from changed bundles on the published database. Unchanged rows retain their existing object keys, including objects introduced under older versions.
 
+For artwork selection and comparison, `ambience.66e75e.ab` and `ambience.ab` have the same logical bundle name. A change to the six-hex filename suffix alone preserves existing assets when the bundle MD5 matches. Anime KV wrappers also contain companion streams outside that checksum, so a renamed Anime KV wrapper is processed again. The raw wrapper archive always uses the full upstream filename, including the suffix.
+
 A complete update processes the recorded Windows version sequence from oldest to newest. It builds the first version in full, compares each later version with its immediate predecessor, and retains the newest occurrence of each namespace-qualified `(category, asset_id)`.
 
 Complete mode preserves artwork that disappears from later manifests. It uploads only final winners, using the version that contributed each winner. A version with no selected output needs no empty marker.

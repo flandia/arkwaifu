@@ -139,6 +139,18 @@ def _write_wrapper(destination: Path, resource: _Resource, content: bytes) -> No
         archive.writestr(resource.name, content)
 
 
+def test_artwork_delta_ignores_revision_only_renames_except_for_companion_wrappers():
+    plain = _resource("audio/sound_beta_2/ambience.ab")
+    tagged = _resource("audio/sound_beta_2/ambience.84265c.ab")
+    changed = _resource("audio/sound_beta_2/ambience.66e75e.ab", b"new audio")
+    assert plain.artwork_key == tagged.artwork_key
+    assert tagged.artwork_key != changed.artwork_key
+    assert (
+        _resource("avg/animatedkv/example.ab").artwork_key
+        != _resource("avg/animatedkv/example.123456.ab").artwork_key
+    )
+
+
 def _content_stage_path(
     root: Path,
     resource: _Resource,
@@ -646,6 +658,10 @@ async def test_story_media_and_animated_bundles_are_selected(tmp_path: Path):
                     {"name": "audio/sound_beta_2/music/act16main/intro.ab", "md5": "BB22" * 8},
                     {"name": "audio/custom_se/act50side/impact.ab", "md5": "CC33" * 8},
                     {"name": "audio/sound_beta_2/battle/b_char.ab", "md5": "BC44" * 8},
+                    {"name": "audio/sound_beta_2/ambience.66e75e.ab", "md5": "AD55" * 8},
+                    {"name": "audio/sound_beta_2/dialog.cbfba8.ab", "md5": "DC66" * 8},
+                    {"name": "audio/sound_beta_2/beta1leaveover.9243e8.ab", "md5": "BD77" * 8},
+                    {"name": "audio/sound_beta_2/dialog.backup.ab", "md5": "BD88" * 8},
                     {"name": "raw/video/03.usm", "md5": "DD44" * 8},
                     {"name": "audio/sound_beta_2/voice_en/foo.ab", "md5": "EE55" * 8},
                     {"name": "avg/effects/background/spark.ab", "md5": "FF66" * 8},
@@ -658,7 +674,10 @@ async def test_story_media_and_animated_bundles_are_selected(tmp_path: Path):
 
     assert [(resource.name, resource.md5) for resource in resources] == [
         ("audio/custom_se/act50side/impact.ab", "cc33" * 8),
+        ("audio/sound_beta_2/ambience.66e75e.ab", "ad55" * 8),
         ("audio/sound_beta_2/battle/b_char.ab", "bc44" * 8),
+        ("audio/sound_beta_2/beta1leaveover.9243e8.ab", "bd77" * 8),
+        ("audio/sound_beta_2/dialog.cbfba8.ab", "dc66" * 8),
         ("audio/sound_beta_2/music/act16main/intro.ab", "bb22" * 8),
         ("avg/animatedkv/act3mainss_01.ab", "aa11" * 8),
         ("raw/video/03.usm", "dd44" * 8),

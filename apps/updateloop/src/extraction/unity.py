@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from fractions import Fraction
 from pathlib import Path, PurePosixPath
@@ -131,6 +132,12 @@ def _safe_destination(root: Path, relative: PurePosixPath) -> Path:
     return resolve_local_path(root, relative, context="Unity container path")
 
 
+def logical_bundle_name(name: str) -> str:
+    """Remove the optional CDN revision from a Unity bundle's logical path."""
+
+    return re.sub(r"\.[0-9a-fA-F]{6}(?=\.ab\Z)", "", name)
+
+
 def _uncontained_bundle_directory(source: Path) -> PurePosixPath:
     """Return the normalized bundle directory for an object without a container."""
 
@@ -140,14 +147,15 @@ def _uncontained_bundle_directory(source: Path) -> PurePosixPath:
         (index for index, part in enumerate(parts) if part.lower() in roots),
         None,
     )
+    stem = PurePosixPath(logical_bundle_name(source.name)).stem
     if root_index is None:
-        return PurePosixPath("assets", "torappu", "dynamicassets", source.stem)
+        return PurePosixPath("assets", "torappu", "dynamicassets", stem)
     return PurePosixPath(
         "assets",
         "torappu",
         "dynamicassets",
         *parts[root_index:-1],
-        source.stem,
+        stem,
     )
 
 

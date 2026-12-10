@@ -60,6 +60,7 @@ from ..domain import (
     ScoreVideoRecord,
 )
 from ..extraction import extract_assets
+from ..extraction.unity import logical_bundle_name
 from .cache import UpstreamCache
 from .version import version_response
 
@@ -109,6 +110,12 @@ class _Resource:
 
     name: str
     md5: str
+
+    @property
+    def artwork_key(self) -> tuple[str, str]:
+        # A renamed wrapper can contain new companion streams outside the bundle MD5.
+        name = self.name if _uses_companion_streams(self.name) else logical_bundle_name(self.name)
+        return name, self.md5
 
 
 @dataclass(frozen=True, slots=True)
@@ -512,12 +519,17 @@ def _processing_cache_key(
     )
 
 
+def _is_artwork_resource(resource_name: str) -> bool:
+    name = logical_bundle_name(resource_name)
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in _ARTWORK_PATTERNS)
+
+
 def _resource_filename(resource_name: str) -> str:
     """Return the flat wrapper filename used by the official CDN."""
 
     _resource_member_path(resource_name)
-    filename = resource_name.replace("/", "_").replace("#", "__")
-    return re.sub(r"\.(.*?)$", ".dat", filename)
+    filename = re.sub(r"\.[^./]*\Z", ".dat", resource_name)
+    return filename.replace("/", "_").replace("#", "__")
 
 
 def _stage_fingerprint(
@@ -540,6 +552,8 @@ def _stage_fingerprint(
         "resource": resource.name,
         "md5": resource.md5,
     }
+    if stage in {"extracted", "rendered"} and resource.name != logical_bundle_name(resource.name):
+        payload["bundle_directory_format"] = "2"
     if stage == "rendered" and gallery_recipes is not None:
         payload["gallery_recipes"] = gallery_recipes.cache_identity
     if stage == "rendered" and _contains_score_artwork(resource.name):
@@ -609,11 +623,9 @@ class UpstreamArtworkBuilder:
                     self._resources(client, upstream_version),
                     self._resources(client, active_version),
                 )
-                previous_keys = {(resource.name, resource.md5) for resource in previous}
+                previous_keys = {resource.artwork_key for resource in previous}
                 selected = [
-                    resource
-                    for resource in current
-                    if (resource.name, resource.md5) not in previous_keys
+                    resource for resource in current if resource.artwork_key not in previous_keys
                 ]
             else:
                 current = await self._resources(client, upstream_version)
@@ -1045,7 +1057,7 @@ class UpstreamArtworkBuilder:
             for item in raw
             if isinstance(item, dict)
             and isinstance(item.get("name"), str)
-            and any(fnmatch.fnmatchcase(item["name"], pattern) for pattern in _ARTWORK_PATTERNS)
+            and _is_artwork_resource(item["name"])
         ]
         return sorted(resources, key=lambda resource: resource.name)
 

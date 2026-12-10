@@ -27,6 +27,12 @@ def test_dyn_container_is_mapped_to_scanner_root():
     )
 
 
+def test_uncontained_media_keeps_its_namespace_after_bundle_revision():
+    assert unity._uncontained_bundle_directory(Path("avg/animatedkv/act49side_02.6a63ee.ab")) == (
+        PurePosixPath("assets/torappu/dynamicassets/avg/animatedkv/act49side_02")
+    )
+
+
 def test_sprite_hub_name_survives_missing_monoscript():
     obj = SimpleNamespace(
         m_Script=MissingScript(),
