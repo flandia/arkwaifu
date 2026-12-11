@@ -98,10 +98,10 @@ Configure both components in the same DigitalOcean app. For both, select
 builds both components for the release and checks the service at `/health`
 before switching traffic.
 
-| Component | Source directory | Dockerfile path from repository root | Settings |
-| --- | --- | --- | --- |
-| Static site | `apps/web` | `apps/web/Dockerfile` | Output `/dist`, catch-all `index.html` |
-| API service | Repository root | `apps/service/Dockerfile` | HTTP port `8080`, readiness path `/health` |
+| Component   | Source directory | Dockerfile path from repository root | Settings                                   |
+| ----------- | ---------------- | ------------------------------------ | ------------------------------------------ |
+| Static site | `apps/web`       | `apps/web/Dockerfile`                | Output `/dist`, catch-all `index.html`     |
+| API service | Repository root  | `apps/service/Dockerfile`            | HTTP port `8080`, readiness path `/health` |
 
 App Platform builds the committed Dockerfile and extracts the static files from its final `dist` directory. The Dockerfile pins Bun and installs the committed lockfile before running Vite.
 
