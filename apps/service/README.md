@@ -6,9 +6,10 @@ This package runs the OCaml 5.5 Dream read service. It downloads the published `
 
 The service reads published data and returns JavaScript Object Notation (JSON) metadata. It does not download game data, write database rows, process images, or require updater and object-store credentials.
 
-Rebuild the service image whenever the reader or updater-owned schema changes. The
-service image workflow runs its contract test against `apps/updateloop/src/arkwaifu.sql`
-before publishing the image consumed by App Platform.
+App Platform builds the service and website from the same commit on `master`.
+The service build runs the reader tests against the updater's
+`apps/updateloop/src/arkwaifu.sql` before producing the runtime image. GitHub
+Actions uses the same Dockerfile for its published images.
 
 The service returns direct public Uniform Resource Locators (URLs) for images and thumbnails. It has no image content or redirect endpoints, so browsers fetch image bytes from the bucket or content delivery network (CDN).
 
@@ -73,21 +74,15 @@ Future artwork versions publish thumbnails for changed Narrative Image Assets. T
 
 ## Build and test the service
 
-The Docker build pins OCaml 5.5 and runs the reader tests. Build the test stage and runtime image with:
+The Docker build pins OCaml 5.5. From the service directory, pass the repository
+root as the build context so Docker can read both the service and the schema.
+The root `.dockerignore` lists the inputs:
 
 ```console
 Push-Location apps/service
-docker build --target build -t arkwaifu-service-build:dev .
-docker build -t arkwaifu-service:dev .
+docker build --target contract-test -f Dockerfile -t arkwaifu-service-build:dev ../..
+docker build -f Dockerfile -t arkwaifu-service:dev ../..
 Pop-Location
-```
-
-The contract-test target reruns the reader suite against the updater-owned production schema. Supply that schema as a named build context:
-
-```bash
-docker buildx build --target contract-test \
-  --build-context database-schema=../updateloop/src \
-  -f Dockerfile .
 ```
 
 For a native opam switch, install the dependencies from `arkwaifu_service.opam`. On Windows, use the command below so the process enters the project opam switch and then loads a modern MSYS2 `mingw64` SQLite runtime. You can copy the command into the ignored repository-local `.vscode/tasks.json`; do not commit machine-specific tasks. The opam-managed SQLite 3.34 DLL cannot parse schema version 2's `STRICT` tables.

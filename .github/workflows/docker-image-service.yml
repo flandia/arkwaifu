@@ -5,12 +5,14 @@ on:
     branches: [master]
     tags: ["v**"]
     paths:
+      - ".dockerignore"
       - "apps/service/**"
       - "apps/updateloop/src/arkwaifu.sql"
       - ".github/workflows/docker-image-service.yml"
   pull_request:
     branches: [master]
     paths:
+      - ".dockerignore"
       - "apps/service/**"
       - "apps/updateloop/src/arkwaifu.sql"
       - ".github/workflows/docker-image-service.yml"
@@ -28,11 +30,9 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: apps/service
+          context: .
           file: apps/service/Dockerfile
           target: contract-test
-          build-contexts: |
-            database-schema=apps/updateloop/src
           cache-from: type=gha
           cache-to: type=gha,mode=max
           push: false
@@ -57,7 +57,7 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: apps/service
+          context: .
           file: apps/service/Dockerfile
           cache-from: type=gha
           cache-to: type=gha,mode=max

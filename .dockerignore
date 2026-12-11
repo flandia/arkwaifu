@@ -1,0 +1,15 @@
+**
+!apps/
+!apps/service/
+!apps/service/Dockerfile
+!apps/service/arkwaifu_service.opam
+!apps/service/dune-project
+!apps/service/lib/
+!apps/service/lib/**
+!apps/service/bin/
+!apps/service/bin/**
+!apps/service/test/
+!apps/service/test/**
+!apps/updateloop/
+!apps/updateloop/src/
+!apps/updateloop/src/arkwaifu.sql

@@ -93,12 +93,15 @@ bun run build
 
 ## Deploy to DigitalOcean App Platform
 
-Create a **Static Site** component with these settings:
+Configure both components in the same DigitalOcean app. For both, select
+`flandia/arkwaifu`, branch `master`, and enable deploy on push. App Platform
+builds both components for the release and checks the service at `/health`
+before switching traffic.
 
-- Source directory: `apps/web`
-- Dockerfile path: `Dockerfile`
-- Output directory: `dist`
-- Catch-all document: `index.html`
+| Component | Source directory | Dockerfile path from repository root | Settings |
+| --- | --- | --- | --- |
+| Static site | `apps/web` | `apps/web/Dockerfile` | Output `/dist`, catch-all `index.html` |
+| API service | Repository root | `apps/service/Dockerfile` | HTTP port `8080`, readiness path `/health` |
 
 App Platform builds the committed Dockerfile and extracts the static files from its final `dist` directory. The Dockerfile pins Bun and installs the committed lockfile before running Vite.
 
@@ -113,7 +116,9 @@ Set `VITE_GA_MEASUREMENT_ID` as another build-time variable to enable GA4 in pro
 
 When DigitalOcean App Platform builds this Dockerfile from the repository, open the app's **Settings**, select the web component, edit **Environment Variables**, and add `VITE_GA_MEASUREMENT_ID` with **Build Time** scope. Save and redeploy the component. If App Platform deploys the prebuilt GHCR image instead, the value must be set as the GitHub Actions repository variable `VITE_GA_MEASUREMENT_ID` before that image is built; a DigitalOcean runtime variable cannot change an already compiled Vite bundle.
 
-Deploy the service version that exposes `/sitemap.txt` before deploying this web build. After that, normal database publications update the sitemap through the service's existing refresh flow.
+After a website release, check that `https://api.arkwaifu.cc/api/CN/home-update`
+returns the latest sections and that the homepage displays them. Normal archive
+publications update the sitemap through the service's existing refresh flow.
 
 After deployment, submit `https://api.arkwaifu.cc/sitemap.txt` in Google Search Console and inspect representative rendered routes there. Search Console reports discovery, crawling, canonical selection, and indexing; GA4 reports visitor activity. Configuring one does not configure or validate the other.
 
