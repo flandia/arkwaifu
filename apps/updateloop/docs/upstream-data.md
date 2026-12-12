@@ -20,7 +20,9 @@ The ledger is not an authoritative archive. The updater always includes the curr
 
 The persistent cache stores only the ordered `resVersion` values. Repository revisions remain transient lookup details.
 
-The ledger supplies version order, not bundle bytes. `--archive` still downloads each selected wrapper and exact `hot_update_list.json` from the official CDN, validates the wrapper's inner bundle against the manifest MD5, and stores the manifest last. An empty archive begins at the oldest recorded version; an existing archive resumes after its newest completed version.
+The standalone `archive` command uses the ledger for version order and the official CDN for manifests and individual `abInfos` wrappers. It preserves the original `hot_update_list.json`, including `packInfos` and `pid`, and skips pack downloads.
+
+For ordinary bundles, the manifest MD5 covers the named ZIP member. For `anon/*.bin` entries with four hexadecimal characters, the observed value matches the first four hex digits of the MD5 of the UTF-8 Unity AssetBundle name inside the member. For example, `init/config/common.ab` gives `26a8`. Different versions of a bundle can share this internal name and value. The worker compares the manifest filename and `md5` together for every entry. When it downloads an anonymous bundle, it checks the ZIP member CRC and the internal name's MD5 prefix.
 
 ## Validate extracted paths and gallery schemas
 

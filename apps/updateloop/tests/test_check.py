@@ -43,18 +43,10 @@ async def test_check_database_never_builds_or_publishes(state, tmp_path):
     store.push_database.assert_not_called()
 
 
-@pytest.mark.parametrize(
-    ("database_update", "completed", "archive_update"),
-    [
-        (False, {"v1", "v2"}, False),
-        (True, {"v1", "v2"}, False),
-        (False, {"v1"}, True),
-        (False, {"v2"}, True),  # An older missing manifest also needs catch-up.
-    ],
-)
+@pytest.mark.parametrize("database_update", [False, True])
 @pytest.mark.parametrize("cache_key", [False, None, "a" * 64 + "-" + "b" * 32])
-async def test_check_includes_archive_only_work(
-    monkeypatch, capsys, tmp_path, database_update, completed, archive_update, cache_key
+async def test_check_reports_database_work(
+    monkeypatch, capsys, tmp_path, database_update, cache_key
 ):
     settings = SimpleNamespace(github_api_url="unused", github_token=None)
     monkeypatch.setattr(cli.Settings, "from_environment", lambda: settings)
@@ -74,23 +66,11 @@ async def test_check_includes_archive_only_work(
     factory = Mock(return_value=store)
     monkeypatch.setattr(cli, "_object_store", factory)
     monkeypatch.setattr(cli, "Updater", lambda _: updater)
-    monkeypatch.setattr(
-        cli,
-        "WindowsVersionHistory",
-        lambda **_: SimpleNamespace(versions=AsyncMock(return_value=("v1", "v2"))),
-    )
-    monkeypatch.setattr(
-        cli,
-        "_asset_bundle_archive",
-        lambda _: SimpleNamespace(completed_versions=AsyncMock(return_value=completed)),
-    )
-
     directory = tmp_path / "cache" if cache_key is not False else None
-    assert await cli._check(archive=True, database_cache_dir=directory) == 0
+    assert await cli._check(database_cache_dir=directory) == 0
     expected = {
-        "update_needed": database_update or archive_update,
+        "update_needed": database_update,
         "database_update": database_update,
-        "archive_update": archive_update,
     }
     if directory is not None:
         expected["database_cache_key"] = cache_key
@@ -114,7 +94,7 @@ async def test_failed_detection_is_not_reported_as_no_update(monkeypatch, capsys
         cli, "_prepare_locale", AsyncMock(side_effect=RuntimeError("upstream down"))
     )
 
-    assert await cli._check(archive=True) == 1
+    assert await cli._check() == 1
     assert capsys.readouterr().out == ""
     builder.aclose.assert_awaited_once()
 
@@ -128,4 +108,4 @@ def test_check_command_passes_database_cache_path(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as exited:
         cli.main(["check", "--database-cache-dir", str(directory)])
     assert exited.value.code == 0
-    check.assert_awaited_once_with(archive=False, database_cache_dir=directory)
+    check.assert_awaited_once_with(database_cache_dir=directory)

@@ -386,6 +386,16 @@ def _export(
                 )
 
 
+def anonymous_bundle_name(data: bytes) -> str:
+    """Read the original Unity AssetBundle name inside an anonymous download."""
+    patch_unitypy()
+    environment = UnityPy.load(data)
+    names = [obj.peek_name() for obj in environment.objects if obj.type.name == "AssetBundle"]
+    if len(names) != 1 or not names[0]:
+        raise ValueError("expected one named AssetBundle in anonymous download")
+    return names[0]
+
+
 def _extract_one(source: Path, destination: Path) -> None:
     """Extract one Unity bundle into the shared normalized destination."""
 

@@ -35,32 +35,11 @@ def test_artwork_defaults_use_the_official_windows_asset_roots(monkeypatch):
     )
 
 
-def test_archive_defaults_use_the_cn_windows_space_with_existing_credentials(monkeypatch):
-    _set_required_environment(monkeypatch)
-
-    settings = Settings.from_environment()
-
-    assert settings.archive_s3_endpoint_url == "https://sgp1.digitaloceanspaces.com"
-    assert settings.archive_s3_region == "sgp1"
-    assert settings.archive_s3_bucket == "arkwaifu-ab"
-    assert settings.archive_s3_path_style is False
-    assert settings.s3_access_key_id == "access-key"
-    assert settings.s3_secret_access_key == "secret-key"
-
-
-def test_archive_destination_is_environment_controlled(monkeypatch):
-    _set_required_environment(monkeypatch)
-    monkeypatch.setenv("ARKWAIFU_ARCHIVE_S3_ENDPOINT_URL", "https://archive.example")
-    monkeypatch.setenv("ARKWAIFU_ARCHIVE_S3_REGION", "archive-region")
-    monkeypatch.setenv("ARKWAIFU_ARCHIVE_S3_BUCKET", "archive-bucket")
-    monkeypatch.setenv("ARKWAIFU_ARCHIVE_S3_PATH_STYLE", "true")
-
-    settings = Settings.from_environment()
-
-    assert settings.archive_s3_endpoint_url == "https://archive.example"
-    assert settings.archive_s3_region == "archive-region"
-    assert settings.archive_s3_bucket == "archive-bucket"
-    assert settings.archive_s3_path_style is True
+def test_drive_archive_does_not_require_s3_credentials(monkeypatch):
+    monkeypatch.setenv("ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID", "folder")
+    for key in ("BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):
+        monkeypatch.delenv(f"ARKWAIFU_S3_{key}", raising=False)
+    assert Settings.from_environment(drive_only=True).archive_drive_folder_id == "folder"
 
 
 def test_worker_defaults_use_sixteen_downloaders_and_default_process_count(monkeypatch):

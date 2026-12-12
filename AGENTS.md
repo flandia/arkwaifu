@@ -49,7 +49,7 @@ The updater's ignored `.env` targets local MinIO. Keep production credentials in
 Publication uses a fixed database object, without PostgreSQL, release tables, staged rows, or activation pointers.
 
 - Run one logical writer per bucket; publication has no lock or compare-and-swap protection.
-- For Arknights, detect requested versions concurrently, complete any requested wrapper archival, pull or initialize the database, prepare changed units concurrently, and apply their changes in one local SQLite transaction. Upload required immutable media and derived thumbnails with bounded concurrency, then upload `arkwaifu.sqlite3` last. The database overwrite publishes metadata.
+- For Arknights, detect requested versions concurrently, pull or initialize the database, prepare changed units concurrently, and apply their changes in one local SQLite transaction. Upload required immutable media and derived thumbnails with bounded concurrency, then upload `arkwaifu.sqlite3` last. The database overwrite publishes metadata.
 - Immutable composition/source PNG and original media keys are create-only. Accept existing objects only when the metadata required by the publication contract matches; fail on conflicts. Derived WebP thumbnails are replaceable and use store/CDN cache defaults.
 - A failed media batch may leave unreachable objects or partially replaced thumbnails, but must not publish new database metadata. Retain historical prefixes and unreachable immutable objects. Production bucket versioning supplies database rollback; local MinIO is the deliberate exception.
 - Arknights asset identity is `(namespace, category, id)`. Keep narrative, material, and presentation identities distinct. Preserve logical IDs and existing object keys for unchanged records; use the contributing art `resVersion` in versioned keys. Do not encode a compensating asset's source platform into its variant or key. Follow the publication reference for `ART/`, `SCORE/`, escaping, and thumbnail layouts.
@@ -59,6 +59,7 @@ Publication uses a fixed database object, without PostgreSQL, release tables, st
 ## Arknights updater constraints
 
 - Locale units may be rebuilt in full. For a breaking artwork change, process only the changed resource diff manually unless the user explicitly requests a full artwork rebuild. Runbook examples of complete mode do not independently authorize one.
+- `updateloop archive` handles CN/Windows wrapper history in Drive independently of database publication.
 - `--force` is locale-only. `run artwork --complete` processes recorded Windows history from oldest to current and may backfill the current version; never combine it with `--force` or another unit. Preserve unchanged historical keys and process only changed bundles after the first version.
 - Keep one-off recovery behavior out of the supported CLI. Remove temporary recovery scripts and task-specific support after successful recovery when the remote has caught up.
 - Warn and continue for representable incomplete upstream data. `--suppress-incomplete-upstream-warnings` suppresses only those warnings.

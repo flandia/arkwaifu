@@ -48,7 +48,6 @@ from ..artwork import (
     validate_ivf,
     write_artwork_manifest,
 )
-from ..asset_bundle_archive import AssetBundleArchiveStore
 from ..asyncio_tools import await_owned
 from ..domain import (
     ArtworkCategory,
@@ -60,7 +59,7 @@ from ..domain import (
     ScoreVideoRecord,
 )
 from ..extraction import extract_assets
-from ..extraction.unity import logical_bundle_name
+from ..extraction.unity import anonymous_bundle_name, logical_bundle_name
 from .cache import UpstreamCache
 from .version import version_response
 
@@ -235,6 +234,17 @@ def _bundle_md5(wrapper: bytes, resource_name: str) -> str:
 
     with zipfile.ZipFile(io.BytesIO(wrapper)) as archive:
         return _archive_member_md5(archive, resource_name)
+
+
+def _validate_anonymous_name(data: bytes, resource: _Resource) -> None:
+    """Compare the short manifest value with the original Unity name's MD5 prefix."""
+    name = anonymous_bundle_name(data)
+    digest = hashlib.md5(name.encode("utf-8"), usedforsecurity=False).hexdigest()[:4]
+    if digest != resource.md5:
+        raise ValueError(
+            f"anonymous name mismatch for {resource.name}: "
+            f"expected {resource.md5}, got {digest} for {name}"
+        )
 
 
 def _archive_member_md5(archive: zipfile.ZipFile, resource_name: str) -> str:
@@ -748,79 +758,6 @@ class UpstreamArtworkBuilder:
             media=tuple(sorted(media.values(), key=lambda record: (record.kind, record.id))),
         )
 
-    async def archive_history(
-        self,
-        versions: tuple[str, ...],
-        archive: AssetBundleArchiveStore,
-    ) -> None:
-        """Archive every missing historical wrapper, publishing each manifest last."""
-
-        if not versions:
-            raise ValueError("asset-bundle archive history cannot be empty")
-        if any(not isinstance(version, str) or not version for version in versions):
-            raise ValueError("asset-bundle archive history contains an invalid resVersion")
-        if len(set(versions)) != len(versions):
-            raise ValueError("asset-bundle archive history contains a duplicate resVersion")
-
-        completed = await archive.completed_versions()
-        baseline_index = -1
-        for index, version in enumerate(versions):
-            if version not in completed:
-                break
-            baseline_index = index
-        previous: list[_Resource] = []
-        if baseline_index >= 0:
-            baseline_version = versions[baseline_index]
-            baseline = await archive.read_manifest(baseline_version)
-            previous = self._parse_all_resources(json.loads(baseline), baseline_version)
-
-        pending = versions[baseline_index + 1 :]
-        if not pending:
-            _LOGGER.info(
-                "asset-bundle archive status=current res_version=%s",
-                versions[-1],
-            )
-            return
-
-        async with httpx.AsyncClient(timeout=120, follow_redirects=True) as client:
-            for current, version in enumerate(pending, start=1):
-                manifest_path = await self._resource_list_path(client, version)
-                resources = self._parse_all_resources(
-                    json.loads(manifest_path.read_text(encoding="utf-8")),
-                    version,
-                )
-                previous_keys = {(resource.name, resource.md5) for resource in previous}
-                selected = [
-                    resource
-                    for resource in resources
-                    if (resource.name, resource.md5) not in previous_keys
-                ]
-                await self._archive_resources(client, archive, version, selected)
-                started = time.perf_counter()
-                try:
-                    uploaded = await archive.put_manifest(version, manifest_path)
-                except Exception:
-                    _log_artwork_action(
-                        "archive",
-                        version=version,
-                        resource="hot_update_list.json",
-                        current=current,
-                        total=len(pending),
-                        status="failed",
-                        elapsed_seconds=time.perf_counter() - started,
-                    )
-                    raise
-                _log_artwork_action(
-                    "archive",
-                    version=version,
-                    resource="hot_update_list.json",
-                    current=current,
-                    total=len(pending),
-                    status="done" if uploaded else "cached",
-                    elapsed_seconds=time.perf_counter() - started,
-                )
-                previous = resources
-
     async def _resource_list_path(self, client: httpx.AsyncClient, version: str) -> Path:
         """Get the cached exact hot-update list for one resource version."""
 
@@ -1115,102 +1052,6 @@ class UpstreamArtworkBuilder:
 
         filename = _resource_filename(resource.name)
         return f"{self._asset_base_url}/{quote(version, safe='')}/{quote(filename, safe='')}"
-
-    async def _archive_resources(
-        self,
-        client: httpx.AsyncClient,
-        archive: AssetBundleArchiveStore,
-        version: str,
-        resources: list[_Resource],
-    ) -> None:
-        """Download and upload selected wrappers with bounded concurrency."""
-
-        if not resources:
-            return
-        iterator = iter(enumerate(resources, start=1))
-        total = len(resources)
-
-        async def archive_one(current: int, resource: _Resource) -> None:
-            resource_root = _resource_cache_path(resource)
-
-            def log_fetch(status: str, elapsed_seconds: float | None = None) -> None:
-                _log_artwork_action(
-                    "fetch",
-                    version=version,
-                    resource=resource.name,
-                    current=current,
-                    total=total,
-                    status=status,
-                    elapsed_seconds=elapsed_seconds,
-                )
-
-            async def materialize(fetched: Path) -> None:
-                started = time.perf_counter()
-                try:
-                    await self._download_resource(
-                        client,
-                        version,
-                        resource,
-                        fetched / "wrapper.dat",
-                    )
-                except Exception:
-                    log_fetch("failed", time.perf_counter() - started)
-                    raise
-                log_fetch("done", time.perf_counter() - started)
-
-            fetched = await self._cache.directory(
-                version,
-                resource_root / "fetched",
-                _stage_fingerprint("fetched", resource),
-                materialize,
-                lambda path: self._validate_fetched(path, resource),
-                on_hit=lambda: log_fetch("cached"),
-            )
-            started = time.perf_counter()
-            filename = _resource_filename(resource.name)
-            try:
-                uploaded = await archive.put_bundle(
-                    version,
-                    filename,
-                    fetched.path / "wrapper.dat",
-                    bundle_md5=resource.md5,
-                )
-            except Exception:
-                _log_artwork_action(
-                    "archive",
-                    version=version,
-                    resource=filename,
-                    current=current,
-                    total=total,
-                    status="failed",
-                    elapsed_seconds=time.perf_counter() - started,
-                )
-                raise
-            _log_artwork_action(
-                "archive",
-                version=version,
-                resource=filename,
-                current=current,
-                total=total,
-                status="done" if uploaded else "cached",
-                elapsed_seconds=time.perf_counter() - started,
-            )
-
-        async def worker() -> None:
-            for current, resource in iterator:
-                await archive_one(current, resource)
-
-        tasks = [
-            asyncio.create_task(worker(), name=f"asset-bundle-archive-{index}")
-            for index in range(min(self._download_workers, total))
-        ]
-        try:
-            await asyncio.gather(*tasks)
-        except BaseException:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            raise
 
     async def _process_resources(
         self,
@@ -1527,19 +1368,6 @@ class UpstreamArtworkBuilder:
         """Download one wrapper, retrying until it passes upstream admission."""
 
         destination.parent.mkdir(parents=True, exist_ok=True)
-        await self._fetch_bundle(client, version, resource, destination)
-
-    async def _fetch_bundle(
-        self,
-        client: httpx.AsyncClient,
-        version: str,
-        resource: _Resource,
-        destination: Path,
-        *,
-        validate: bool = True,
-    ) -> None:
-        """Stream one CDN wrapper to disk and retry one failed attempt."""
-
         url = self._resource_url(version, resource)
         last_error: Exception | None = None
         for attempt in range(2):
@@ -1549,10 +1377,7 @@ class UpstreamArtworkBuilder:
                     with destination.open("wb") as output:
                         async for chunk in response.aiter_bytes(1024 * 1024):
                             output.write(chunk)
-                if validate:
-                    await await_owned(
-                        asyncio.to_thread(self._validate_bundle, destination, resource)
-                    )
+                await await_owned(asyncio.to_thread(self._validate_bundle, destination, resource))
                 return
             except (httpx.HTTPError, OSError, ValueError, zipfile.BadZipFile) as error:
                 last_error = error
@@ -1566,9 +1391,14 @@ class UpstreamArtworkBuilder:
         """Verify the wrapper and its bundle against upstream's MD5."""
 
         with zipfile.ZipFile(path) as archive:
+            if len(resource.md5) == 4:
+                try:
+                    data = archive.read(resource.name)
+                except KeyError as error:
+                    raise ValueError(f"download does not contain {resource.name}") from error
+                _validate_anonymous_name(data, resource)
+                return
             digest = _archive_member_md5(archive, resource.name)
-        if len(resource.md5) == 4:
-            return
         if digest != resource.md5:
             raise ValueError(
                 f"MD5 mismatch for {resource.name}: expected {resource.md5}, got {digest}"
@@ -1589,13 +1419,14 @@ class UpstreamArtworkBuilder:
         bundle = path.joinpath(*_resource_member_path(resource.name).parts)
         if not bundle.is_file():
             raise ValueError(f"unwrapped bundle is missing: {bundle}")
+        if len(resource.md5) == 4:
+            _validate_anonymous_name(bundle.read_bytes(), resource)
+            return bundle
         digest = hashlib.md5(usedforsecurity=False)
         with bundle.open("rb") as source:
             while chunk := source.read(1024 * 1024):
                 digest.update(chunk)
         actual = digest.hexdigest()
-        if len(resource.md5) == 4:
-            return bundle
         if actual != resource.md5:
             raise ValueError(
                 f"MD5 mismatch for {resource.name}: expected {resource.md5}, got {actual}"

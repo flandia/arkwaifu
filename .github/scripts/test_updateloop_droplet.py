@@ -13,7 +13,6 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError, URLError
 
-import run_updateloop
 import updateloop_droplet as workflow
 
 
@@ -271,7 +270,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("ExecStopPost=", remote_commands)
         self.assertIn("/app/.cache", remote_commands)
         self.assertIn("ARKWAIFU_EXTRACTION_WORKERS=4", remote_commands)
-        self.assertIn("run_updateloop.py", remote_commands)
+        self.assertIn("ghcr.io/test/updater:latest run", remote_commands)
         credentials = next(
             call.kwargs["input"] for call in calls if "cat > /root/.env.prod" in call.args[0][-1]
         )
@@ -308,7 +307,8 @@ class LifecycleTests(unittest.TestCase):
                             args[args.index("--user") + 1], f"{owner.st_uid}:{owner.st_gid}"
                         )
                         self.assertEqual(
-                            args[-3:], ["check", "--database-cache-dir", "/preflight-cache"]
+                            args[-3:],
+                            ["check", "--database-cache-dir", "/preflight-cache"],
                         )
                         return payload
                     return b""
@@ -359,22 +359,6 @@ class LifecycleTests(unittest.TestCase):
             )
         self.assertIn("phase output", output.getvalue())
         self.assertIn(b"phase output", log.read_bytes())
-
-    def test_both_remote_phases_are_attempted_and_failures_are_preserved(self):
-        for codes in [(0, 0), (1, 0), (0, 1), (1, 1)]:
-            with (
-                self.subTest(codes=codes),
-                patch.object(
-                    run_updateloop.subprocess,
-                    "run",
-                    side_effect=[Mock(returncode=code) for code in codes],
-                ) as run,
-            ):
-                self.assertEqual(run_updateloop.main(), int(any(codes)))
-                self.assertEqual(
-                    [call.args[0][1:] for call in run.call_args_list],
-                    [["run"], ["run", "--archive"]],
-                )
 
 
 if __name__ == "__main__":

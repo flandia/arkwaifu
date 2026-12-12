@@ -14,15 +14,14 @@ The following commands cover each supported update mode:
 ```console
 uv run updateloop run artwork
 uv run updateloop run artwork --complete
-uv run updateloop run artwork --archive
-uv run updateloop run artwork --complete --archive
+uv run updateloop archive
+uv run updateloop archive --through 26-02-02-05-12-37_d6d557
 uv run updateloop run CN EN
 uv run updateloop run
 uv run updateloop run CN --force
 uv run updateloop run artwork --no-cache
 uv run updateloop run --suppress-incomplete-upstream-warnings
 uv run updateloop check
-uv run updateloop check --archive
 uv run updateloop check --database-cache-dir .cache/preflight-database
 ```
 
@@ -30,19 +29,17 @@ Choose a mode based on the data you need to publish:
 
 - `run artwork` updates artwork that changed since the published artwork version
 - `run artwork --complete` rebuilds the recorded Windows artwork history and retains the newest record for each logical identity
-- `run artwork --archive` archives every missing historical CN/Windows asset-bundle wrapper
-- `run artwork --complete --archive` archives history, then rebuilds the database from the same version sequence
+- `archive` stores the CN/Windows `abInfos` baseline and subsequent changes in Google Drive
+- `archive --through RES_VERSION` stops after the specified recorded version
 - `run CN EN` updates only the selected locales
 - `run` updates artwork and all five locales
 - `--force` rebuilds selected locales at their current versions
 - `--no-cache` uses temporary storage without reading or writing `.cache`
 - `--suppress-incomplete-upstream-warnings` hides expected warnings for missing upstream story text, artwork, or empty locale sections
 - `check` compares all six upstream versions with a downloaded copy of the published database, without building or publishing anything
-- `check --archive` also checks for missing historical wrapper completion manifests, including gaps before the latest archived version
 - `check --database-cache-dir PATH` reuses a verified database when a fresh origin `HEAD` reports the same ETag and size; without this option, each check downloads a temporary copy
 
-The check commands print one JSON object with `update_needed`, `database_update`, and
-`archive_update` booleans. Exit status 0 means the check succeeded, including when
+`check` prints one JSON object with `update_needed` and `database_update` booleans. Exit status 0 means the check succeeded, including when
 there is no work; a failed check exits nonzero and must not be treated as an
 unchanged result. Checks use temporary local storage and include any required
 database initialization or supported additive-index repair in `database_update`.
@@ -55,8 +52,6 @@ The command removes duplicate units while preserving their first occurrence. It 
 
 `--complete` requires `artwork` as the only unit. You cannot combine it with `--force`. The command may backfill a database that already records the current artwork version.
 
-`--archive` requires a request containing `artwork`; a bare `run --archive` is valid because the default request includes artwork. The first archive starts with a full snapshot of the oldest recorded Windows version, then stores only new or changed wrappers for each later version. Later runs resume after the newest archived `hot_update_list.json`. Archive preparation must finish before database publication begins.
-
 `--force` supports locale-only updates. The updater rejects forced artwork updates because one artwork version prefix must keep one meaning.
 
 ## Understand the publication boundary
@@ -66,7 +61,6 @@ The updater applies every changed unit in one local SQLite transaction, uploads 
 These rules protect the visible database:
 
 - A build or SQLite failure prevents all requested database changes from becoming visible
-- An asset-bundle archive failure prevents a new database generation from being published
 - Immutable Portable Network Graphics (PNG), audio, and video objects upload only after the SQLite transaction commits
 - Derived WebP thumbnails upload before the database overwrite
 - A database upload failure leaves the previous database object current
@@ -81,7 +75,7 @@ Read [Publication and storage](docs/publication.md) for the transaction, object-
 
 The command-line interface (CLI) reads an optional `.env` file from its current working directory. Process environment variables override values from `.env`.
 
-Set these required variables:
+Set these variables for `run` and `check`:
 
 - `ARKWAIFU_S3_BUCKET`
 - `ARKWAIFU_S3_ACCESS_KEY_ID`
@@ -94,10 +88,6 @@ Use these optional variables when their defaults do not fit the deployment:
 - `ARKWAIFU_S3_ENDPOINT_URL`: use a custom endpoint such as MinIO
 - `ARKWAIFU_S3_REGION`: defaults to `us-east-1`
 - `ARKWAIFU_S3_PATH_STYLE`: defaults to `false`; enable it for local MinIO
-- `ARKWAIFU_ARCHIVE_S3_ENDPOINT_URL`: defaults to `https://sgp1.digitaloceanspaces.com`
-- `ARKWAIFU_ARCHIVE_S3_REGION`: defaults to `sgp1`
-- `ARKWAIFU_ARCHIVE_S3_BUCKET`: defaults to `arkwaifu-ab`
-- `ARKWAIFU_ARCHIVE_S3_PATH_STYLE`: defaults to `false`
 - `ARKWAIFU_ARTWORK_VERSION_URL`: overrides the official Windows version endpoint
 - `ARKWAIFU_ARTWORK_ASSET_BASE_URL`: overrides the official Windows asset root
 - `ARKWAIFU_DOWNLOAD_WORKERS`: limits concurrent artwork bundle downloads and defaults to `16`
@@ -107,9 +97,13 @@ Use these optional variables when their defaults do not fit the deployment:
 
 Size `ARKWAIFU_EXTRACTION_WORKERS` for both CPU capacity and peak memory.
 
-The asset-bundle archive reuses `ARKWAIFU_S3_ACCESS_KEY_ID` and `ARKWAIFU_S3_SECRET_ACCESS_KEY`; it does not require a second credential pair. Archive objects use `CN/Windows/<resVersion>/<CDN-filename>.dat`, with `hot_update_list.json` uploaded last for each completed version.
+### Configure the cloud Drive writer
 
-Set the `ARKWAIFU_ARCHIVE_S3_*` variables in the environment that should receive the archive, then use `--archive` for an archive run.
+Select `My Drive/Arkwaifu/Archive` and use its folder ID for `ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID`. The updater image includes rclone. Authorize an rclone Google Drive remote for the owner of that folder with offline access. Put `RCLONE_CONFIG_ARCHIVE_TYPE=drive` and `RCLONE_CONFIG_ARCHIVE_TOKEN` (the single-line OAuth token JSON including its refresh token) in the worker's private environment. For a custom OAuth client, also supply `RCLONE_CONFIG_ARCHIVE_CLIENT_ID` and `RCLONE_CONFIG_ARCHIVE_CLIENT_SECRET` from the same rclone configuration. Keep these values in the deployment secret. The Drive folder ID selects the destination; the Google OAuth scope determines access. [rclone Drive configuration](https://rclone.org/drive/)
+
+Run `uv run updateloop archive` independently of website updates. It requires the Drive folder ID and rclone credentials. Each invocation reads completion manifests, resumes from the last completed version and stages one version's changed bundles at a time. Allow enough temporary space for the initial baseline. Run one writer per Drive folder. See the [archive layout and restore procedure](docs/publication.md#archive-cnwindows-manifest-files-in-my-drive).
+
+The [Google Cloud Batch job template](../../dev/gcp/archive-job.json) runs the standalone worker through the second recorded version. Build this directory's Dockerfile for linux/amd64 and push the image to Artifact Registry. In a copy of the template, fill in the image URI (prefer a digest), project ID and Drive folder ID. Give the job service account Batch Agent Reporter, Logs Writer, read access to the image, and Secret Accessor on the named Drive token secret. For a custom Drive OAuth client, add its matching client ID and secret to the job environment as described above. Submit the configured file with `gcloud batch jobs submit arkwaifu-archive-pilot --project=PROJECT_ID --location=us-central1 --config=JOB.json`. For the remaining history, set the container commands to `["archive"]`. Each invocation resumes at the first missing completion manifest.
 
 Create the ignored development environment from the committed local MinIO template. The CLI reads `.env` automatically:
 

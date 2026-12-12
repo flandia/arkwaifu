@@ -7,15 +7,14 @@ The updater converts selected upstream data into one SQLite database, immutable 
 The updater completes these steps in order:
 
 1. Detect every requested unit’s current upstream `resVersion` concurrently
-2. When `--archive` is enabled, archive every missing historical CN/Windows wrapper and publish each version manifest last
-3. Download `arkwaifu.sqlite3` to a temporary directory, or create schema version 2 when the object does not exist
-4. Validate the schema version, read each published unit version, and restore the additive `story_narrative_image_references_by_asset (locale, category, asset_id)` index when necessary
-5. Build every changed manifest concurrently and retain rendered PNGs, audio, and videos as files
-6. Assign Narrative Image and Material keys below `ART/` and dedicated Presentation visual keys below `SCORE/`
-7. Apply artwork changes first, then replace each changed locale in one local `BEGIN IMMEDIATE` transaction
-8. Upload every referenced immutable PNG, audio, and video with bounded concurrency
-9. Generate and upload every derived thumbnail
-10. Overwrite `arkwaifu.sqlite3` with `Cache-Control: no-cache`
+2. Download `arkwaifu.sqlite3` to a temporary directory, or create schema version 2 when the object does not exist
+3. Validate the schema version, read each published unit version, and restore the additive `story_narrative_image_references_by_asset (locale, category, asset_id)` index when necessary
+4. Build every changed manifest concurrently and retain rendered PNGs, audio, and videos as files
+5. Assign Narrative Image and Material keys below `ART/` and dedicated Presentation visual keys below `SCORE/`
+6. Apply artwork changes first, then replace each changed locale in one local `BEGIN IMMEDIATE` transaction
+7. Upload every referenced immutable PNG, audio, and video with bounded concurrency
+8. Generate and upload every derived thumbnail
+9. Overwrite `arkwaifu.sqlite3` with `Cache-Control: no-cache`
 
 SQLite enforces strict tables, checks, primary keys, unique keys, and foreign keys during statements and commit. Publication does not run `quick_check`, `integrity_check`, or a post-write `foreign_key_check`.
 
@@ -28,7 +27,6 @@ The database overwrite makes prepared metadata visible. Before that overwrite, r
 Failure behavior depends on the completed work:
 
 - A preparation or SQLite failure exposes none of the requested database changes
-- A partial asset-bundle archive can leave immutable wrappers without a completion manifest; the database remains unchanged
 - A partial PNG, audio, or video batch may leave unreferenced immutable objects under a new version prefix
 - A partial thumbnail batch may replace thumbnails referenced by the previous database
 - A database upload failure leaves the previous object current
@@ -80,24 +78,20 @@ Complete mode preserves artwork that disappears from later manifests. It uploads
 
 The updater never discovers history by listing object prefixes. It obtains candidate versions upstream and validates each selected bundle against the official content-delivery network (CDN).
 
-## Archive original asset-bundle wrappers
+## Archive CN/Windows manifest files in My Drive
 
-`--archive` stores the exact `.dat` ZIP wrappers from the official CN Windows CDN in a dedicated S3-compatible bucket. It preserves companion files carried inside a wrapper and does not replace the normal artwork extraction pipeline.
-
-Archive keys have this structure:
+The standalone `updateloop archive` command writes a full `abInfos` baseline and then one folder per recorded version under `My Drive/Arkwaifu/Archive`. One worker owns the folder. Website updates run independently.
 
 ```text
-CN/Windows/<resVersion>/<flat-CDN-filename>.dat
-CN/Windows/<resVersion>/hot_update_list.json
+<resVersion>/abInfos/<flat-CDN-filename>.dat
+<resVersion>/hot_update_list.json
 ```
 
-On an empty archive, the updater reads the same ordered Windows history used by `--complete`. It uploads every wrapper in the oldest version, then uploads only resources whose `(name, md5)` pair differs from the immediate predecessor. This records bundles that appear temporarily and disappear from later manifests.
+The worker compares each `abInfos` entry's `(name, md5)` pair with the immediately preceding manifest. Matching pairs reuse the earlier wrapper, including anonymous bundles with four-character values. This can miss changes to ZIP metadata, companion streams or anonymous content when both fields stay the same. The worker downloads new, renamed, changed and returning bundles from the CDN. Every download must match the declared size. For short values the worker also checks the [internal bundle name](upstream-data.md).
 
-On later runs, the newest archived manifest in that ordered history is the baseline. The updater resumes with every subsequent recorded version, so skipping `--archive` for one or more ordinary updates does not lose intermediate changes. `--complete --archive` deliberately uses one history sequence for both operations.
+The worker uses immutable rclone transfers with checksum checking. It publishes the original manifest last, even for an empty delta. A retry resumes from the last completed manifest and can reuse matching files from an interrupted upload. A gap before a completed version requires repair before the worker can extend the history.
 
-For each version, wrapper downloads and uploads are bounded by `ARKWAIFU_DOWNLOAD_WORKERS`. The updater uploads `hot_update_list.json` only after every selected wrapper succeeds. That manifest is the completion marker and becomes the baseline for a later run. A failed batch can leave reusable wrapper objects but cannot mark the version complete or publish a new database generation.
-
-Wrappers and manifests are immutable and create-only. Existing objects are accepted only when their byte size, content type, immutable cache policy, and SHA-256 metadata match. Wrapper metadata also records the digest string from the official manifest. Most resources provide a full inner-bundle MD5; the exceptional `anon/*.bin` entries provide a four-digit value and rely on successful ZIP member and CRC validation instead. Conflicts fail the run.
+To restore a version, start with the baseline and replay completed folders in order. For each manifest, remove paths absent from its `abInfos` list and overlay the folder's `abInfos/*.dat` files. The resulting inventory should match the manifest. The full manifest preserves pack metadata for reference.
 
 ## Enforce immutable object contracts
 

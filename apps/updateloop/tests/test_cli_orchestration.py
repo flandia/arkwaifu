@@ -76,7 +76,7 @@ async def test_run_starts_all_version_preparations_concurrently(monkeypatch):
         locale_builders.add(id(builder))
         return prepare(unit)
 
-    monkeypatch.setattr(cli, "_prepare_artwork", lambda settings, cache: prepare("artwork"))
+    monkeypatch.setattr(cli, "_prepare_artwork", lambda settings, cache, **kw: prepare("artwork"))
     monkeypatch.setattr(cli, "_prepare_locale", prepare_locale)
 
     run = asyncio.create_task(cli._run(["artwork", "EN", "JP"], force=False, use_cache=False))
@@ -112,10 +112,32 @@ async def _ready(value):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("through,expected", [(None, ("v1", "v2", "v3")), ("v2", ("v1", "v2"))])
+async def test_standalone_drive_archive(monkeypatch, through, expected):
+    monkeypatch.setenv("ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID", "folder")
+    for name in ("BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"):
+        monkeypatch.delenv(f"ARKWAIFU_S3_{name}", raising=False)
+    builder = SimpleNamespace(detect_version=lambda: _ready("v3"))
+    monkeypatch.setattr(cli, "_artwork_builder", lambda *_: builder)
+    monkeypatch.setattr(cli, "_windows_history", lambda *_: _ready(("v1", "v2", "v3")))
+    archived = []
+
+    async def capture(store, versions, received):
+        assert store.folder_id == "folder" and received is builder
+        archived.append(versions)
+
+    monkeypatch.setattr(cli.DriveArchive, "archive_history", capture)
+    assert await cli._archive_drive(through) == 0
+    with pytest.raises(ValueError, match="missing from Windows history"):
+        await cli._archive_drive("unknown")
+    assert archived == [expected]
+
+
+@pytest.mark.asyncio
 async def test_any_preparation_failure_prevents_database_publication(monkeypatch, caplog):
     updater = _patch_runtime(monkeypatch)
 
-    async def fail(settings, cache):
+    async def fail(settings, cache, **kw):
         raise RuntimeError("artwork version failed")
 
     monkeypatch.setattr(cli, "_prepare_artwork", fail)
@@ -143,7 +165,7 @@ async def test_database_failure_returns_nonzero_without_a_second_attempt(monkeyp
 
     updater.run = fail
     monkeypatch.setattr(
-        cli, "_prepare_artwork", lambda settings, cache: _ready(_request("artwork"))
+        cli, "_prepare_artwork", lambda settings, cache, **kw: _ready(_request("artwork"))
     )
 
     with caplog.at_level("ERROR"):
@@ -234,87 +256,11 @@ async def test_prepare_complete_artwork_uses_history_builder_once(monkeypatch, t
 
 
 @pytest.mark.asyncio
-async def test_prepare_complete_artwork_archives_the_same_history_before_build(
-    monkeypatch,
-    tmp_path: Path,
-):
-    resource = ArtworkManifest("artwork-v2", (), ())
-    cache = UpstreamCache(tmp_path / ".cache")
-    calls = []
-    archive_store = object()
-
-    class Builder:
-        def __init__(self, **_kwargs) -> None:
-            pass
-
-        async def detect_version(self):
-            return "artwork-v2"
-
-        async def archive_history(self, versions, archive):
-            assert archive is archive_store
-            calls.append(("archive", versions))
-
-        async def build_history(self, versions):
-            calls.append(("build", versions))
-            return resource
-
-    class History:
-        def __init__(self, **_kwargs) -> None:
-            pass
-
-        async def versions(self, current):
-            assert current == "artwork-v2"
-            calls.append(("history", current))
-            return ("artwork-v1", "artwork-v2")
-
-    monkeypatch.setattr(cli, "UpstreamArtworkBuilder", Builder)
-    monkeypatch.setattr(cli, "WindowsVersionHistory", History)
-    monkeypatch.setattr(cli, "_asset_bundle_archive", lambda _settings: archive_store)
-    settings = SimpleNamespace(
-        artwork_version_url="https://version.example",
-        artwork_asset_base_url="https://assets.example",
-        github_api_url="https://api.github.example",
-        github_token=None,
-        download_workers=2,
-        extraction_workers=1,
-    )
-
-    update = await cli._prepare_artwork(settings, cache, complete=True, archive=True)
-    manifest = await update.build(None, False)
-
-    assert manifest is resource
-    assert calls == [
-        ("history", "artwork-v2"),
-        ("archive", ("artwork-v1", "artwork-v2")),
-        ("build", ("artwork-v1", "artwork-v2")),
-    ]
-
-
-@pytest.mark.asyncio
-async def test_archive_preparation_failure_prevents_database_publication(monkeypatch, caplog):
-    updater = _patch_runtime(monkeypatch)
-
-    async def fail(_settings, _cache, *, complete=False, archive=False):
-        assert complete is False
-        assert archive is True
-        raise RuntimeError("asset-bundle archive failed")
-
-    monkeypatch.setattr(cli, "_prepare_artwork", fail)
-
-    with caplog.at_level("ERROR"):
-        result = await cli._run(["artwork"], force=False, archive=True, use_cache=False)
-
-    assert result == 1
-    assert updater.calls == []
-    assert "unit=artwork status=failed" in caplog.text
-
-
-@pytest.mark.asyncio
 async def test_no_cache_workspace_outlives_batch_build_and_is_removed_after_run(monkeypatch):
     updater = _patch_runtime(monkeypatch)
     observed_root: Path | None = None
 
-    async def prepare(_settings, cache: UpstreamCache):
+    async def prepare(_settings, cache: UpstreamCache, **kw):
         nonlocal observed_root
         observed_root = cache.root
         image_path = cache.root / "fixture.png"

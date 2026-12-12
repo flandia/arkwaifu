@@ -48,41 +48,27 @@ class Settings:
     s3_access_key_id: str
     s3_secret_access_key: str
     s3_path_style: bool
-    archive_s3_endpoint_url: str
-    archive_s3_region: str
-    archive_s3_bucket: str
-    archive_s3_path_style: bool
     artwork_version_url: str
     artwork_asset_base_url: str
     github_api_url: str
     github_token: str | None
     download_workers: int
     extraction_workers: int | None
+    archive_drive_folder_id: str | None = None
 
     @classmethod
-    def from_environment(cls) -> Settings:
+    def from_environment(cls, *, drive_only: bool = False) -> Settings:
         """Load settings, rejecting absent credentials and invalid worker limits."""
 
         return cls(
             s3_endpoint_url=os.environ.get("ARKWAIFU_S3_ENDPOINT_URL"),
             s3_region=os.environ.get("ARKWAIFU_S3_REGION", "us-east-1"),
-            s3_bucket=_required("ARKWAIFU_S3_BUCKET"),
-            s3_access_key_id=_required("ARKWAIFU_S3_ACCESS_KEY_ID"),
-            s3_secret_access_key=_required("ARKWAIFU_S3_SECRET_ACCESS_KEY"),
+            s3_bucket=_required("ARKWAIFU_S3_BUCKET") if not drive_only else "",
+            s3_access_key_id=_required("ARKWAIFU_S3_ACCESS_KEY_ID") if not drive_only else "",
+            s3_secret_access_key=_required("ARKWAIFU_S3_SECRET_ACCESS_KEY")
+            if not drive_only
+            else "",
             s3_path_style=_boolean("ARKWAIFU_S3_PATH_STYLE", default=False),
-            archive_s3_endpoint_url=os.environ.get(
-                "ARKWAIFU_ARCHIVE_S3_ENDPOINT_URL",
-                "https://sgp1.digitaloceanspaces.com",
-            ).rstrip("/"),
-            archive_s3_region=os.environ.get("ARKWAIFU_ARCHIVE_S3_REGION", "sgp1"),
-            archive_s3_bucket=os.environ.get(
-                "ARKWAIFU_ARCHIVE_S3_BUCKET",
-                "arkwaifu-ab",
-            ),
-            archive_s3_path_style=_boolean(
-                "ARKWAIFU_ARCHIVE_S3_PATH_STYLE",
-                default=False,
-            ),
             artwork_version_url=os.environ.get(
                 "ARKWAIFU_ARTWORK_VERSION_URL",
                 "https://ak-conf.hypergryph.com/config/prod/official/Windows/version",
@@ -97,4 +83,5 @@ class Settings:
             github_token=os.environ.get("ARKWAIFU_GITHUB_TOKEN"),
             download_workers=_positive_integer("ARKWAIFU_DOWNLOAD_WORKERS", default=16),
             extraction_workers=_positive_integer("ARKWAIFU_EXTRACTION_WORKERS"),
+            archive_drive_folder_id=os.environ.get("ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID") or None,
         )

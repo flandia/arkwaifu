@@ -1,0 +1,37 @@
+{
+  "taskGroups": [{
+    "taskCount": 1,
+    "taskSpec": {
+      "runnables": [{
+        "container": {
+          "imageUri": "IMAGE_URI",
+          "entrypoint": "/app/.venv/bin/updateloop",
+          "commands": ["archive", "--through", "26-02-02-05-12-37_d6d557"]
+        }
+      }],
+      "computeResource": {"cpuMilli": 2000, "memoryMib": 6144},
+      "maxRunDuration": "86400s",
+      "maxRetryCount": 0,
+      "environment": {
+        "variables": {
+          "ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID": "DRIVE_FOLDER_ID",
+          "RCLONE_CONFIG_ARCHIVE_TYPE": "drive"
+        },
+        "secretVariables": {
+          "RCLONE_CONFIG_ARCHIVE_TOKEN": "projects/PROJECT_ID/secrets/arkwaifu-drive-token/versions/latest"
+        }
+      }
+    }
+  }],
+  "allocationPolicy": {
+    "serviceAccount": {"email": "arkwaifu-archive@PROJECT_ID.iam.gserviceaccount.com"},
+    "instances": [{
+      "policy": {
+        "machineType": "e2-standard-2",
+        "provisioningModel": "STANDARD",
+        "bootDisk": {"type": "pd-standard", "sizeGb": 100}
+      }
+    }]
+  },
+  "logsPolicy": {"destination": "CLOUD_LOGGING"}
+}

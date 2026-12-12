@@ -79,31 +79,23 @@ def test_no_cache_flag_is_available_on_run():
     assert args.no_cache is True
 
 
-def test_archive_is_available_for_default_or_explicit_artwork_runs():
-    parser = _parser()
-    for arguments in (["run", "--archive"], ["run", "artwork", "--archive"]):
-        args = parser.parse_args(arguments)
-        _validate_arguments(parser, args)
-        assert args.archive is True
-
-
-def test_archive_can_be_combined_with_complete():
-    parser = _parser()
-    args = parser.parse_args(["run", "artwork", "--complete", "--archive"])
-
-    _validate_arguments(parser, args)
-
-    assert args.complete is True
-    assert args.archive is True
-
-
-@pytest.mark.parametrize("units", [["CN"], ["EN", "JP"]])
-def test_archive_rejects_locale_only_runs(units):
-    parser = _parser()
-    args = parser.parse_args(["run", *units, "--archive"])
-
+@pytest.mark.parametrize("command", ["run", "check"])
+def test_archive_is_a_separate_command(command):
     with pytest.raises(SystemExit, match="2"):
-        _validate_arguments(parser, args)
+        _parser().parse_args([command, "--archive"])
+
+
+def test_archive_routes_to_drive(monkeypatch):
+    calls = []
+
+    async def archive(through):
+        calls.append(through)
+        return 0
+
+    monkeypatch.setattr("arkwaifu_updateloop.cli._archive_drive", archive)
+    with pytest.raises(SystemExit, match="0"):
+        main(["archive", "--through", "v2"])
+    assert calls == ["v2"]
 
 
 def test_main_loads_dotenv_without_overriding_process_environment(monkeypatch, tmp_path):

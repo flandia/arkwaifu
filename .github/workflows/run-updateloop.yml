@@ -9,7 +9,7 @@ permissions:
   contents: read
   packages: read
 
-# All production writers in this repository must share this group.
+# All writers to the production database bucket must share this group.
 concurrency:
   group: arkwaifu-production-writer
   cancel-in-progress: false

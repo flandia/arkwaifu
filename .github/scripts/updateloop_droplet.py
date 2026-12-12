@@ -335,7 +335,7 @@ class Coordinator:
                         raise RuntimeError(f"Update succeeded; cleanup failed: {error}") from error
 
     def provision(self, work, directory):
-        """Create one writer, verify SSH, and run both updater phases under systemd."""
+        """Create one writer, verify SSH, and run database publication under systemd."""
         for name in ("client", "host"):
             command(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(work / name)])
         key = self.api.request(
@@ -435,19 +435,15 @@ class Coordinator:
             [*ssh, "docker logout ghcr.io; install -d -o 10001 -g 10001 /var/lib/arkwaifu-cache"]
         )
         command(
-            [*ssh, "cat > /root/run_updateloop.py"],
-            input=Path(__file__).with_name("run_updateloop.py").read_bytes(),
-        )
-        command(
             [
                 *ssh,
                 (
                     "systemd-run --unit=arkwaifu-updateloop --wait --pipe "
                     "-p RuntimeMaxSec=9000 -p 'ExecStopPost=-/usr/bin/docker rm -f arkwaifu-updateloop' "
-                    "/usr/bin/docker run --rm --name arkwaifu-updateloop --entrypoint /app/.venv/bin/python "
+                    "/usr/bin/docker run --rm --name arkwaifu-updateloop "
                     "--env-file /root/.env.prod -e ARKWAIFU_EXTRACTION_WORKERS=4 -e ARKWAIFU_DOWNLOAD_WORKERS=16 "
-                    "-v /var/lib/arkwaifu-cache:/app/.cache -v /root/run_updateloop.py:/run_updateloop.py:ro "
-                    f"{image} /run_updateloop.py"
+                    "-v /var/lib/arkwaifu-cache:/app/.cache "
+                    f"{image} run"
                 ),
             ],
             log=directory / "updateloop.log",

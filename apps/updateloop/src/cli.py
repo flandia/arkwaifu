@@ -15,9 +15,9 @@ from typing import cast
 
 from dotenv import load_dotenv
 
-from .asset_bundle_archive import S3AssetBundleArchiveStore
 from .config import Settings
 from .domain import ArtworkManifest, LocaleManifest, LocaleUnit
+from .drive_archive import DriveArchive
 from .object_store import S3ObjectStore
 from .updater import Updater, UpdateRequest, UpdateUnit
 from .upstream import UpstreamArtworkBuilder, UpstreamCache, UpstreamLocaleBuilder
@@ -79,8 +79,11 @@ def _unit(value: str) -> UpdateUnit:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="updateloop")
     commands = parser.add_subparsers(dest="command", required=True)
+    archive = commands.add_parser("archive", help="archive CN/Windows files to Drive independently")
+    archive.add_argument(
+        "--through", metavar="RES_VERSION", help="stop after this recorded version"
+    )
     check = commands.add_parser("check", help="check for pending updates without publishing")
-    check.add_argument("--archive", action="store_true", help="also check wrapper archive history")
     check.add_argument(
         "--database-cache-dir",
         type=Path,
@@ -93,11 +96,6 @@ def _parser() -> argparse.ArgumentParser:
         "--complete",
         action="store_true",
         help="rebuild artwork additively across every recorded Windows resVersion",
-    )
-    run.add_argument(
-        "--archive",
-        action="store_true",
-        help="archive missing CN/Windows asset-bundle wrappers across recorded history",
     )
     run.add_argument(
         "--no-cache",
@@ -122,8 +120,6 @@ def _validate_arguments(parser: argparse.ArgumentParser, args: argparse.Namespac
             parser.error("--complete requires exactly one update unit: artwork")
     if args.command == "run" and args.force and (not args.units or "artwork" in args.units):
         parser.error("--force is available only for locale-only updates")
-    if args.command == "run" and args.archive and args.units and "artwork" not in args.units:
-        parser.error("--archive requires an update request containing artwork")
 
 
 def _object_store(settings: Settings, *, database_cache_dir: Path | None = None) -> S3ObjectStore:
@@ -143,30 +139,8 @@ def _updater(settings: Settings) -> Updater:
     return Updater(_object_store(settings))
 
 
-def _asset_bundle_archive(settings: Settings) -> S3AssetBundleArchiveStore:
-    """Build the CN/Windows archive adapter with the existing S3 credentials."""
-
-    return S3AssetBundleArchiveStore(
-        bucket=settings.archive_s3_bucket,
-        region=settings.archive_s3_region,
-        access_key_id=settings.s3_access_key_id,
-        secret_access_key=settings.s3_secret_access_key,
-        endpoint_url=settings.archive_s3_endpoint_url,
-        path_style=settings.archive_s3_path_style,
-        game_region="CN",
-        architecture="Windows",
-        max_pool_connections=settings.download_workers,
-    )
-
-
-async def _prepare_artwork(
-    settings: Settings,
-    cache: UpstreamCache,
-    *,
-    complete: bool = False,
-    archive: bool = False,
-) -> UpdateRequest:
-    builder = UpstreamArtworkBuilder(
+def _artwork_builder(settings: Settings, cache: UpstreamCache) -> UpstreamArtworkBuilder:
+    return UpstreamArtworkBuilder(
         version_url=settings.artwork_version_url,
         asset_base_url=settings.artwork_asset_base_url,
         download_workers=settings.download_workers,
@@ -176,26 +150,48 @@ async def _prepare_artwork(
             "https://raw.githubusercontent.com/ArknightsAssets/ArknightsGamedata/master/cn"
         ),
     )
+
+
+async def _windows_history(
+    settings: Settings, cache: UpstreamCache, current: str
+) -> tuple[str, ...]:
+    history = WindowsVersionHistory(
+        github_api_url=settings.github_api_url,
+        github_raw_url="https://raw.githubusercontent.com",
+        github_token=settings.github_token,
+        cache=cache,
+    )
+    return await history.versions(current)
+
+
+async def _archive_drive(through: str | None) -> int:
+    settings = Settings.from_environment(drive_only=True)
+    if not settings.archive_drive_folder_id:
+        raise ValueError("archive requires ARKWAIFU_ARCHIVE_DRIVE_FOLDER_ID")
+    store = DriveArchive(settings.archive_drive_folder_id, settings.download_workers)
+    with tempfile.TemporaryDirectory(prefix="arkwaifu-archive-") as temporary:
+        cache = UpstreamCache(Path(temporary))
+        builder = _artwork_builder(settings, cache)
+        versions = await _windows_history(settings, cache, await builder.detect_version())
+        if through is not None:
+            if through not in versions:
+                raise ValueError(f"end version missing from Windows history: {through}")
+            versions = versions[: versions.index(through) + 1]
+        await store.archive_history(versions, builder)
+    return 0
+
+
+async def _prepare_artwork(
+    settings: Settings,
+    cache: UpstreamCache,
+    *,
+    complete: bool = False,
+) -> UpdateRequest:
+    builder = _artwork_builder(settings, cache)
     res_version = await builder.detect_version()
 
-    versions: tuple[str, ...] | None = None
-    if complete or archive:
-        history = WindowsVersionHistory(
-            github_api_url=settings.github_api_url,
-            github_raw_url="https://raw.githubusercontent.com",
-            github_token=settings.github_token,
-            cache=cache,
-        )
-        versions = await history.versions(res_version)
-
-    if archive:
-        if versions is None:
-            raise AssertionError("archive history was not loaded")
-        await builder.archive_history(versions, _asset_bundle_archive(settings))
-
     if complete:
-        if versions is None:
-            raise AssertionError("complete artwork history was not loaded")
+        versions = await _windows_history(settings, cache, res_version)
 
         async def build_complete(_active: str | None, _force: bool) -> ArtworkManifest:
             return await builder.build_history(versions)
@@ -236,7 +232,6 @@ async def _run(
     *,
     force: bool,
     complete: bool = False,
-    archive: bool = False,
     use_cache: bool = True,
 ) -> int:
     settings = Settings.from_environment()
@@ -248,7 +243,6 @@ async def _run(
             units,
             force=force,
             complete=complete,
-            archive=archive,
             cache=cache,
         )
     with tempfile.TemporaryDirectory(prefix="arkwaifu-run-") as temporary:
@@ -259,13 +253,12 @@ async def _run(
             units,
             force=force,
             complete=complete,
-            archive=archive,
             cache=cache,
         )
 
 
-async def _check(*, archive: bool, database_cache_dir: Path | None = None) -> int:
-    """Print a JSON decision after read-only detection of database and archive work."""
+async def _check(*, database_cache_dir: Path | None = None) -> int:
+    """Print a JSON decision after read-only detection of database updates."""
 
     try:
         settings = Settings.from_environment()
@@ -283,23 +276,11 @@ async def _check(*, archive: bool, database_cache_dir: Path | None = None) -> in
                 requests = [artwork.result(), *(task.result() for task in locales)]
                 store = _object_store(settings, database_cache_dir=database_cache_dir)
                 database_update = await Updater(store).needs_update(requests)
-                archive_update = False
-                if archive:
-                    history = WindowsVersionHistory(
-                        github_api_url=settings.github_api_url,
-                        github_raw_url="https://raw.githubusercontent.com",
-                        github_token=settings.github_token,
-                        cache=cache,
-                    )
-                    versions = await history.versions(artwork.result().res_version)
-                    completed = await _asset_bundle_archive(settings).completed_versions()
-                    archive_update = any(version not in completed for version in versions)
             finally:
                 await builder.aclose()
         decision: dict[str, object] = {
-            "update_needed": database_update or archive_update,
+            "update_needed": database_update,
             "database_update": database_update,
-            "archive_update": archive_update,
         }
         if database_cache_dir is not None:
             decision["database_cache_key"] = store.database_cache_key
@@ -316,7 +297,6 @@ async def _run_with_cache(
     *,
     force: bool,
     complete: bool,
-    archive: bool,
     cache: UpstreamCache,
 ) -> int:
     """Prepare requested datasets concurrently and publish them as one database."""
@@ -332,11 +312,7 @@ async def _run_with_cache(
     try:
         for unit in requested_units:
             if unit == "artwork":
-                preparation = (
-                    _prepare_artwork(settings, cache, complete=complete, archive=archive)
-                    if complete or archive
-                    else _prepare_artwork(settings, cache)
-                )
+                preparation = _prepare_artwork(settings, cache, complete=complete)
             else:
                 if locale_builder is None:
                     raise AssertionError("locale builder was not created")
@@ -393,23 +369,21 @@ def main(argv: list[str] | None = None) -> None:
             args, "suppress_incomplete_upstream_warnings", False
         )
     )
-    if args.command in {"run", "check"}:
-        operation = (
-            _check(archive=args.archive, database_cache_dir=args.database_cache_dir)
-            if args.command == "check"
-            else _run(
-                args.units,
-                force=args.force,
-                complete=args.complete,
-                archive=args.archive,
-                use_cache=not args.no_cache,
-            )
+    if args.command == "archive":
+        operation = _archive_drive(args.through)
+    elif args.command == "check":
+        operation = _check(database_cache_dir=args.database_cache_dir)
+    else:
+        operation = _run(
+            args.units,
+            force=args.force,
+            complete=args.complete,
+            use_cache=not args.no_cache,
         )
-        if sys.platform == "win32":
-            loop_factory = lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())
-            with asyncio.Runner(loop_factory=loop_factory) as runner:
-                exit_code = runner.run(operation)
-        else:
-            exit_code = asyncio.run(operation)
-        raise SystemExit(exit_code)
-    raise AssertionError(f"unhandled command: {args.command}")
+    if sys.platform == "win32":
+        loop_factory = lambda: asyncio.SelectorEventLoop(selectors.SelectSelector())
+        with asyncio.Runner(loop_factory=loop_factory) as runner:
+            exit_code = runner.run(operation)
+    else:
+        exit_code = asyncio.run(operation)
+    raise SystemExit(exit_code)
