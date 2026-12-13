@@ -1612,6 +1612,8 @@ def _pictures(
         elif name in {"largebg", "gridbg", "verticalbg"}:
             for identifier in directive.params.get("imagegroup", "").split("/"):
                 add(identifier, "background")
+            for identifier in directive.params.get("cggroup", "").split("/"):
+                add(identifier, "illustration")
             add(directive.params.get("image", ""), "background")
         elif name in {"cgitem", "hidecgitem", "showitem"}:
             add(directive.params.get("image", ""), "item")
@@ -1670,8 +1672,18 @@ def _normalize_asset_id(
     if kind in {"sound", "music"}:
         value = value.removeprefix("$")
         resolved = variables.get(value.casefold())
+        # Scripts may spell out the same bank path that a story variable would supply.
+        if not resolved and value.replace("\\", "/").casefold().startswith(
+            ("sound_beta_2/", "audio/sound_beta_2/")
+        ):
+            resolved = value
         if resolved:
-            path = PurePosixPath(resolved.replace("\\", "/"))
+            try:
+                path = safe_relative_path(
+                    resolved.replace("\\", "/"), context="story audio reference"
+                )
+            except ValueError:
+                return ""
             voice_index = next(
                 (index for index, part in enumerate(path.parts) if part.casefold() == "voice"),
                 None,
@@ -1680,6 +1692,8 @@ def _normalize_asset_id(
                 value = PurePosixPath(path.name).stem
             else:
                 voice_parts = path.parts[voice_index + 1 :]
+                if not voice_parts:
+                    return ""
                 voice_path = PurePosixPath(*voice_parts).with_suffix("")
                 if (
                     len(voice_path.parts) >= 2

@@ -153,6 +153,29 @@ def test_story_directives_project_new_artwork_and_media_references():
     ]
 
 
+def test_grouped_story_cgs_reference_individual_illustrations_in_script_order():
+    directives = parse_directives(
+        '[LargeBG(cgGroup="61_i12/61_i11")]'
+        '[VerticalBG(cggroup="67_i15_1/67_i15_2")]'
+        '[verticalbg(cggroup="69_i12_1/69_i12_2")]'
+        '[VerticalBG(imageGroup="bg_top/bg_bottom")]'
+        '[LargeBG(cgGroup="")]'
+    )
+
+    pictures = story_module._pictures(directives, {})
+
+    assert [(item.category, item.asset_id) for item in pictures] == [
+        ("illustration", "61_i12"),
+        ("illustration", "61_i11"),
+        ("illustration", "67_i15_1"),
+        ("illustration", "67_i15_2"),
+        ("illustration", "69_i12_1"),
+        ("illustration", "69_i12_2"),
+        ("background", "bg_top"),
+        ("background", "bg_bottom"),
+    ]
+
+
 def test_story_directives_project_interlude_and_blocker_artwork():
     directives = parse_directives(
         '[Blocker(image="blocker_movi")]'
@@ -188,6 +211,29 @@ def test_story_media_references_resolve_story_variables():
         ("music", "g_ui_stagepush"),
         ("music", "m_sys_intro"),
         ("sound", "d_avg_blooddrop"),
+    ]
+
+
+def test_story_direct_sound_paths_use_the_same_ids_as_variables():
+    directives = parse_directives(
+        '[PlaySound(key="Sound_Beta_2/Player/p_atk/p_atk_book_n")]'
+        '[PlaySound(key="$book")]'
+        '[PlayMusic(key="sound_Beta_2/Music/act15side/m_sys_bitw_loop")]'
+        '[PlaySound(key="Sound_Beta_2/Voice/char_101_sora/CN_038/CN_038.wav")]'
+        '[PlaySound(key="char_101_sora/CN_038")]'
+        '[PlaySound(key="animated/track")]'
+        '[PlaySound(key="Sound_Beta_2/Voice")]'
+        '[PlaySound(key="Sound_Beta_2/../track")]'
+    )
+    media = story_module._media_references(
+        directives, {"book": "Sound_Beta_2/Player/p_atk/p_atk_book_n"}
+    )
+
+    assert [(ref.kind, ref.asset_id) for ref in media] == [
+        ("sound", "p_atk_book_n"),
+        ("music", "m_sys_bitw_loop"),
+        ("sound", "char_101_sora/CN_038"),
+        ("sound", "animated/track"),
     ]
 
 
