@@ -41,6 +41,10 @@ jobs:
 
       - run: bun run build
 
+      - run: bun run playwright-core install --with-deps chromium
+
+      - run: bun run test:browser
+
   build:
     needs: test
     if: github.event_name == 'push'

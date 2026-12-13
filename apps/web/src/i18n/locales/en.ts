@@ -45,6 +45,9 @@ export const en = {
   collection: {
     filtersLabel: "Collection filters",
     searchLabel: "Search This Index",
+    clearSearch: "Clear search",
+    searching: "Searching…",
+    incomplete: "Some collections could not load. Results may be incomplete. Refresh to retry.",
     searchPlaceholder: "Search titles or IDs…",
     orderLabel: "Record Order",
     archiveOrder: "Archive Order",
@@ -81,6 +84,7 @@ export const en = {
     },
   },
   presentation: {
+    searchPlaceholder: "Search asset IDs…",
     title: "Presentation Assets",
     description:
       "Browse interface images and videos used by Movements, Sections, and Movement Dividers.",
@@ -116,9 +120,8 @@ export const en = {
     openScores: "Open Scores",
     openArchives: "Open Archives",
     signal: "PUBLIC ARCHIVE",
-    latestSections: "Latest Sections",
     noSection: "No Sections with stories in this locale yet.",
-    databaseUpdated: "Database updated",
+    updated: "Updated",
     timeUnavailable: "Time unavailable",
     indexEyebrow: "Live Index",
     indexTitle: "Prologue",
@@ -126,6 +129,8 @@ export const en = {
     taxonomyTitle: "Narrative Image Categories",
   },
   story: {
+    search: "Search stories",
+    searchPlaceholder: "Search story titles, stage codes or IDs…",
     title: "Stories",
     record: "Story Record",
     ordered: "Ordered Records",
@@ -172,6 +177,8 @@ export const en = {
     collectionReferences: "Used by Sections and Groups",
   },
   score: {
+    search: "Search Movement and Section titles or IDs…",
+    searchSections: "Search Sections",
     title: "Scores",
     description: "Arknights stories arranged as Movements and canonical sections in Scores.",
     indexEyebrow: "Score Index / S",
@@ -197,9 +204,29 @@ export const en = {
     },
   },
   archive: {
+    search: "Search categories, group names or IDs…",
+    specialEventsHint:
+      "These event stories sit outside the Scores. Search the Scores for other events.",
+    othersHint:
+      "Scripts are grouped by source folder, including tutorials, guides and visual references.",
+    sourceLabel: "Script category",
+    allSources: "All categories",
+    sources: {
+      training: "Event training",
+      guide: "Guides and tutorials",
+      ref: "Event image references (ref)",
+      level: "Event stages",
+      mark: "Event texts (mark)",
+      task: "Event tasks",
+      activity: "Other event scripts",
+      rogue: "Integrated Strategies",
+      sandbox: "Reclamation Algorithm",
+      record: "Main theme records",
+      misc: "Other folders",
+    },
     title: "Archives",
     description:
-      "Stories outside the Scores, organized as Events, Operator Records, Integrated Strategies, Reclamation Algorithm, and Others.",
+      "Stories outside the Scores, organized as Special Events, Operator Records, Integrated Strategies, Reclamation Algorithm, and Others.",
     indexEyebrow: "Archive Index / A",
     categoryEyebrow: "Archive Category",
     categoryDescription: "{{name}} groups in the localized archive.",
@@ -212,7 +239,7 @@ export const en = {
     noGroups: "No Matching Archive Groups",
     noGroupsHint: "Try a shorter title or technical archive ID.",
     categories: {
-      events: "Events",
+      events: "Special Events",
       operatorRecord: "Operator Records",
       integratedStrategies: "Integrated Strategies · Endings",
       reclamationAlgorithm: "Reclamation Algorithm",
@@ -295,6 +322,7 @@ export const en = {
     galleryAppearances: "Appears in Galleries",
   },
   gallery: {
+    searchGroups: "Search Gallery Groups or asset IDs",
     title: "Galleries",
     description: "Gallery collections organized by their Score or Archive owner.",
     indexEyebrow: "Collection Index / C1",
@@ -317,6 +345,7 @@ export const en = {
     artworkCount_other: "{{count}} Gallery References",
     groupArtworks: "Gallery References",
     memberPosition: "Reference {{current}} of {{total}}",
+    openRecord: "View artwork details",
     previous: "Previous",
     next: "Next",
     unavailableHint: "This Gallery Reference is indexed, but its Narrative Image is unavailable.",
@@ -324,10 +353,16 @@ export const en = {
     noGroupsHint: "This gallery has metadata but no published groups.",
   },
   orphan: {
+    expand: "Expand",
+    collapse: "Collapse",
+    query: "Filter by asset ID",
+    noMatch: "No matching assets",
+    noMatchHint: "Try a shorter ID or another category.",
+    clear: "Clear filters",
     title: "Orphan Narrative Assets",
     eyebrow: "Collection Index / 09",
     description:
-      "Narrative Images, videos, and audio with no Story, collection, or Gallery Reference in this locale.",
+      "The Story and Gallery indexes for this locale have no direct links to these assets. They include operator voices, battle sounds and layers of animated artwork.",
     resourceCount_one: "{{count}} Resource",
     resourceCount_other: "{{count}} Resources",
     assetCategory: "Asset Category",

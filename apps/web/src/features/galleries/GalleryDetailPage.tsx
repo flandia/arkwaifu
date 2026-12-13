@@ -4,6 +4,12 @@ import { getGallery } from "../../api/galleries";
 import { useUi } from "../../i18n";
 import { localeLanguageTag, requiredLocale, storyParentPath } from "../../navigation";
 import { ArchivePage, BackLink, EmptyState, PageHeader } from "../../shared/Page";
+import {
+  CollectionSearch,
+  includesQuery,
+  NoMatches,
+  useCollectionQuery,
+} from "../../shared/CollectionIndex";
 import { GalleryGroups } from "./GalleryGroups";
 
 export function GalleryDetailPage() {
@@ -11,6 +17,12 @@ export function GalleryDetailPage() {
   const params = useParams();
   const locale = requiredLocale(params.locale);
   const gallery = use(getGallery(locale, params["gallery-id"] ?? ""));
+  const { query, term, setQuery } = useCollectionQuery();
+  const groups = gallery.groups.filter(
+    (group) =>
+      includesQuery([group.name, group.id, group.relatedStageID, group.relatedStoryID], term) ||
+      group.references.some((entry) => includesQuery([entry.cgID, entry.asset.id], term)),
+  );
   const firstArtwork = gallery.groups
     .flatMap((group) => group.references)
     .find((artwork) => artwork.previewUrl);
@@ -36,8 +48,15 @@ export function GalleryDetailPage() {
         title={gallery.name || t("gallery.untitled")}
         titleLanguage={language}
       />
-      {gallery.groups.length ? (
-        <GalleryGroups gallery={gallery} locale={locale} />
+      {gallery.groups.length > 0 && (
+        <div className="mt-6">
+          <CollectionSearch query={query} onQuery={setQuery} label={t("gallery.searchGroups")} />
+        </div>
+      )}
+      {groups.length ? (
+        <GalleryGroups gallery={{ ...gallery, groups }} locale={locale} />
+      ) : term && gallery.groups.length ? (
+        <NoMatches onClear={() => setQuery("")} />
       ) : (
         <EmptyState title={t("gallery.noGroups")}>{t("gallery.noGroupsHint")}</EmptyState>
       )}

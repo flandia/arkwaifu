@@ -31,7 +31,7 @@ function EntryCard({
   return (
     <TransitionLink
       className={cn(
-        "group grid min-h-48 grid-cols-[2.5rem_minmax(0,1fr)_auto] gap-4 border-r-2 border-b-2 border-ink bg-surface p-5 no-underline transition-colors hover:bg-brand-soft [contain-intrinsic-block-size:auto_12rem] [content-visibility:auto]",
+        "group @container/entry grid min-h-32 grid-cols-[auto_minmax(0,1fr)_auto] gap-3 border-r-2 border-b-2 border-ink bg-surface p-4 no-underline transition-colors last:odd:col-span-full hover:bg-brand-soft @min-[44rem]/page:min-h-44 @min-[44rem]/page:gap-5 @min-[44rem]/page:p-5",
         featured && "bg-brand text-white hover:bg-brand/90",
       )}
       to={to}
@@ -39,10 +39,10 @@ function EntryCard({
       <span className="font-mono text-xs font-extrabold opacity-70 tabular-nums" aria-hidden="true">
         {index}
       </span>
-      <h3 className="m-0 self-center text-[clamp(1.5rem,3vw,2.75rem)] leading-none font-black tracking-tight text-balance uppercase">
+      <h3 className="m-0 self-center text-[clamp(1.125rem,8cqi,2.75rem)] leading-[1.12] font-black tracking-tight text-balance uppercase [overflow-wrap:anywhere]">
         {label}
       </h3>
-      <strong className="self-end font-mono text-[clamp(2.5rem,5vw,4.5rem)] leading-none tabular-nums">
+      <strong className="self-end font-mono text-[clamp(1.75rem,13cqi,4.5rem)] leading-none tabular-nums">
         {new Intl.NumberFormat().format(count)}
       </strong>
     </TransitionLink>
@@ -65,47 +65,55 @@ export function HomePage() {
 
   return (
     <ArchivePage description={t("home.description")} title={t("home.pageTitle")}>
-      <section className="grid min-h-[min(44rem,calc(100vh-9rem))] border-[3px] border-ink bg-surface min-[56rem]:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.65fr)]">
-        <div className="self-center p-[clamp(2rem,6vw,6rem)]">
+      <section className="grid grid-cols-1 border-[3px] border-ink bg-surface @min-[34rem]/page:min-h-[clamp(23rem,min(52cqi,57svh),35rem)] @min-[34rem]/page:grid-cols-[minmax(0,1.35fr)_minmax(0,0.65fr)]">
+        <div className="@container/intro self-center px-[clamp(1.125rem,7cqi,5rem)] py-[clamp(2rem,5cqi,4.5rem)]">
           <Eyebrow>{t("home.eyebrow", { locale })}</Eyebrow>
           <h1
-            className="m-0 max-w-[9ch] font-display text-[clamp(4.5rem,10vw,10rem)] leading-[0.88] font-black tracking-[-0.035em] text-balance max-sm:text-[clamp(3rem,17vw,5rem)]"
+            className="m-0 font-display text-[clamp(2.75rem,26cqi,10rem)] [font-size-adjust:ch-width_0.53] leading-[0.94] font-black tracking-[-0.035em]"
             translate="no"
           >
             {t("home.title")}
           </h1>
-          <p className="mt-7 max-w-3xl text-[clamp(1.05rem,1.8vw,1.35rem)] leading-relaxed text-ink/75">
+          <p className="mt-5 max-w-3xl text-[clamp(1rem,4cqi,1.35rem)] leading-relaxed text-balance text-ink/75 @min-[26rem]/intro:mt-7">
             {t("home.description")}
           </p>
-          <div className="mt-8 flex flex-wrap gap-4 max-[42rem]:grid">
-            <ActionLink adornment="forward" to={`/${locale}/scores`} transition="forward">
+          <div className="mt-6 grid grid-cols-2 gap-3 text-center @min-[22rem]/intro:flex @min-[22rem]/intro:flex-wrap @min-[22rem]/intro:gap-4 @min-[26rem]/intro:mt-8">
+            <ActionLink
+              className="@max-[22rem]/intro:gap-2 @max-[17rem]/intro:gap-1 @max-[22rem]/intro:px-1.5"
+              adornment="forward"
+              to={`/${locale}/scores`}
+              transition="forward"
+            >
               {t("home.openScores")}
             </ActionLink>
-            <ActionLink variant="secondary" to={`/${locale}/archives`}>
+            <ActionLink
+              className="@max-[22rem]/intro:px-1.5"
+              variant="secondary"
+              to={`/${locale}/archives`}
+            >
               {t("home.openArchives")}
             </ActionLink>
           </div>
         </div>
-        <div className="relative grid min-h-64 overflow-hidden border-t-[3px] border-ink bg-brand text-white min-[56rem]:border-t-0 min-[56rem]:border-l-[3px]">
+        <div className="@container/mark relative flex items-center justify-between overflow-hidden border-t-[3px] border-ink bg-brand px-[7cqi] py-4 text-white @min-[34rem]/page:justify-center @min-[34rem]/page:border-t-0 @min-[34rem]/page:border-l-[3px] @min-[34rem]/page:p-0">
           <span
-            className="m-auto font-display text-[clamp(9rem,22vw,22rem)] leading-[0.75] tracking-[-0.12em] opacity-50"
+            className="pr-[0.06em] font-display text-[clamp(4rem,32cqi,8rem)] [font-size-adjust:ch-width_0.51] leading-[0.92] tracking-[-0.06em] opacity-50 @min-[34rem]/page:text-[min(72cqi,19rem)]"
             aria-hidden="true"
           >
             AW
           </span>
-          <small className="absolute right-6 bottom-6 border-2 border-white px-3 py-2 font-mono text-xs font-black tracking-widest uppercase">
+          <small className="border-2 border-white px-2 py-2 font-mono text-[0.65rem] font-black tracking-widest uppercase @min-[34rem]/page:absolute @min-[34rem]/page:right-[clamp(1rem,7cqi,1.5rem)] @min-[34rem]/page:bottom-[clamp(1rem,7cqi,1.5rem)] @min-[34rem]/page:px-3 @min-[34rem]/page:text-xs">
             {t("home.signal")}
           </small>
         </div>
       </section>
 
       <section aria-labelledby="latest-section-title" className="mt-6 border-y-2 border-ink">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-ink/25 py-3">
-          <h2 id="latest-section-title" className="text-lg font-black">
-            {t("home.latestSections")}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-ink/25 py-3">
+          <h2 id="latest-section-title" className="text-sm font-extrabold">
+            {t("home.updated")}
           </h2>
-          <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-ink/75">
-            {t("home.databaseUpdated")}
+          <p className="text-sm text-ink/75">
             {Number.isFinite(updatedAt) ? (
               <time className="font-mono tabular-nums" dateTime={new Date(updatedAt).toISOString()}>
                 {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
@@ -127,7 +135,7 @@ export function HomePage() {
             {latestSections.map((section) => (
               <li key={section.id} className="min-w-0">
                 <TransitionLink
-                  className="group flex h-full items-center gap-4 py-3 no-underline hover:text-brand @min-[44rem]/page:flex-col @min-[44rem]/page:items-stretch @min-[44rem]/page:gap-3 @min-[44rem]/page:py-5"
+                  className="group flex h-full items-center gap-3 py-4 no-underline hover:text-brand @min-[44rem]/page:flex-col @min-[44rem]/page:items-stretch @min-[44rem]/page:gap-3 @min-[44rem]/page:py-5"
                   to={`/${locale}/scores/${encodeURIComponent(section.movementID)}/${encodeURIComponent(section.id)}`}
                   transition="forward"
                 >
@@ -136,18 +144,22 @@ export function HomePage() {
                       alt=""
                       loading="lazy"
                       decoding="async"
+                      key={section.keyVisualUrl}
                       src={section.keyVisualUrl}
+                      onError={(event) => {
+                        event.currentTarget.hidden = true;
+                      }}
                       className="aspect-[4/3] w-20 shrink-0 object-contain @min-[44rem]/page:aspect-[2/1] @min-[44rem]/page:w-full"
                     />
                   )}
-                  <div className="flex flex-1 items-center justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="mb-1 text-sm font-bold text-brand">
                         {t(`score.sectionTypes.${section.type}`)}
                       </p>
                       <h3
                         lang={localeLanguageTag(locale)}
-                        className="text-xl leading-tight font-black [overflow-wrap:anywhere] group-hover:underline decoration-2 underline-offset-4"
+                        className="text-lg leading-tight font-black @min-[22rem]/page:text-xl [overflow-wrap:anywhere] group-hover:underline decoration-2 underline-offset-4"
                       >
                         {section.name || t("score.untitledSection")}
                       </h3>
@@ -171,7 +183,7 @@ export function HomePage() {
           title={t("home.indexTitle")}
           titleId="archive-summary-title"
         />
-        <div className="grid border-t-2 border-l-2 border-ink md:grid-cols-2">
+        <div className="grid border-t-2 border-l-2 border-ink @min-[44rem]/page:grid-cols-2">
           <EntryCard
             count={scoreCollectionCount}
             featured

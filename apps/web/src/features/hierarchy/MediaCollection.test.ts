@@ -8,7 +8,7 @@ it("links available story and orphan audio to their asset details", async () => 
     configurable: true,
     value: { documentElement: { lang: "" } },
   });
-  const { StoryMediaCollection, MediaResourceCollection } = await import("./MediaCollection");
+  const { StoryMediaCollection, MediaCard } = await import("./MediaCollection");
   const audio = {
     namespace: "narrative" as const,
     category: "audio" as const,
@@ -36,7 +36,7 @@ it("links available story and orphan audio to their asset details", async () => 
     createElement(
       MemoryRouter,
       null,
-      createElement(MediaResourceCollection, { from: "/EN/orphans", locale: "EN", media: [audio] }),
+      createElement(MediaCard, { from: "/EN/orphans", locale: "EN", media: audio }),
     ),
   );
 

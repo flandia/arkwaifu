@@ -34,7 +34,7 @@ function GalleryGroupCard({
       <div className="relative z-10">
         <Eyebrow className="text-white/75">{t("gallery.group")}</Eyebrow>
         <h3
-          className="mb-3 max-w-[22ch] break-words text-[clamp(1.5rem,3vw,2.7rem)] leading-none font-black text-balance"
+          className="mb-3 max-w-[22ch] break-words text-[clamp(1.5rem,3.5cqi,2.7rem)] leading-[1.1] font-black text-balance"
           lang={localeLanguageTag(locale)}
         >
           {title}
@@ -55,11 +55,11 @@ function GalleryGroupCard({
   );
 
   return (
-    <article className="min-w-0 [contain-intrinsic-block-size:auto_23rem] [content-visibility:auto]">
+    <article className="grid min-w-0 grid-cols-1">
       {cover ? (
         <TransitionLink
           aria-label={t("common.open", { name: title })}
-          className="group relative flex min-h-92 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-6 text-white no-underline"
+          className="group relative flex min-h-80 flex-col @min-[44rem]/page:min-h-92 justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand px-5 pt-20 pb-6 text-white no-underline"
           to={`/${locale}/galleries/${encodeURIComponent(galleryID)}/groups/${encodeURIComponent(group.id)}/${encodeURIComponent(cover.cgID)}`}
           transition="forward"
         >
@@ -72,7 +72,7 @@ function GalleryGroupCard({
           </span>
         </TransitionLink>
       ) : (
-        <div className="relative flex min-h-92 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-6 text-white">
+        <div className="relative flex min-h-80 flex-col @min-[44rem]/page:min-h-92 justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand px-5 pt-20 pb-6 text-white">
           {content}
         </div>
       )}
@@ -93,7 +93,10 @@ export function GalleryGroups({
   if (!gallery.groups.length) return null;
 
   return (
-    <section className="mt-16" aria-labelledby={`gallery-${gallery.id}-groups`}>
+    <section
+      className="mt-9 @min-[44rem]/page:mt-12"
+      aria-labelledby={`gallery-${gallery.id}-groups`}
+    >
       <SectionHeading
         eyebrow={t("gallery.selection")}
         meta={new Intl.NumberFormat(localeLanguageTag(locale)).format(gallery.groups.length)}
@@ -104,8 +107,8 @@ export function GalleryGroups({
       <div
         className={
           tone === "dark"
-            ? "grid border-t-2 border-l-2 border-black md:grid-cols-2 [&_a]:border-black"
-            : "grid border-t-2 border-l-2 border-ink md:grid-cols-2"
+            ? "grid border-t-2 border-l-2 border-black @min-[40rem]/page:grid-cols-2 [&_a]:border-black"
+            : "grid border-t-2 border-l-2 border-ink @min-[40rem]/page:grid-cols-2"
         }
       >
         {gallery.groups.map((group) => (

@@ -85,10 +85,10 @@ export function NarrativeImageAssetPage() {
         title={title}
         titleLanguage={names.length ? localeLanguageTag(locale) : undefined}
       />
-      <div className="mt-12 grid grid-cols-1 items-start gap-8 min-[56rem]:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[46rem]/page:mt-9 @min-[46rem]/page:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
         <ArtworkHero artwork={artwork} title={`${title} — ${artwork.id}`} />
         <aside
-          className="min-w-0 border-2 border-ink bg-surface p-6 min-[56rem]:sticky min-[56rem]:top-6"
+          className="min-w-0 border-2 border-ink bg-surface p-4 sm:p-6 @min-[46rem]/page:sticky @min-[46rem]/page:top-20 min-[56.001rem]:top-6"
           aria-label={t("artwork.detailsLabel")}
         >
           <Eyebrow>{t("artwork.archiveIdentity")}</Eyebrow>
@@ -133,7 +133,7 @@ export function NarrativeImageAssetPage() {
         </aside>
       </div>
       {sources.length ? (
-        <section className="mt-[clamp(4rem,9vw,8rem)]" aria-labelledby="source-layers-title">
+        <section className="mt-[clamp(2.5rem,6cqi,6rem)]" aria-labelledby="source-layers-title">
           <SectionHeading
             eyebrow={
               sources.some((source) => source.materialType === "panel")

@@ -10,8 +10,13 @@
     -webkit-tap-highlight-color: rgb(57 73 138 / 24%);
   }
 
+  @media (width < 56.001rem) {
+    html {
+      scroll-padding-top: calc(4rem + env(safe-area-inset-top) + 0.5rem);
+    }
+  }
+
   body {
-    min-width: 20rem;
     min-height: 100vh;
     overflow-x: hidden;
     background: var(--color-paper);
@@ -35,6 +40,11 @@
   button,
   select {
     cursor: pointer;
+  }
+
+  input::placeholder {
+    color: currentColor;
+    opacity: 0.67;
   }
 
   code {

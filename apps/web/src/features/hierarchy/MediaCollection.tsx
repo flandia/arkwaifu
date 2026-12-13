@@ -3,8 +3,8 @@ import type { Locale, StoryMediaReference, OrphanNarrativeMediaAsset } from "../
 import { formatBytes, uniqueStoryMediaReferences } from "../../api/utils";
 import { useUi } from "../../i18n";
 import { TransitionLink } from "../../navigation";
+import { LazyAssetGrid } from "../../shared/LazyAssetGrid";
 import { ActionButton } from "../../shared/ui/Action";
-import { ArtworkGrid } from "../../shared/ui/ArtworkGrid";
 import { Eyebrow, SectionHeading } from "../../shared/ui/Typography";
 
 const initialAudioCount = 6;
@@ -23,7 +23,7 @@ function mediaFields(media: MediaCollectionItem) {
     : { ...media, usage: null };
 }
 
-function MediaCard({
+export function MediaCard({
   from,
   locale,
   media,
@@ -54,7 +54,7 @@ function MediaCard({
           {asset.url ? (
             <TransitionLink
               aria-label={t("common.open", { name: asset.id })}
-              className="absolute top-3 right-3 z-10 grid size-10 place-items-center border-2 border-ink bg-brand font-black text-white no-underline transition-colors hover:bg-ink"
+              className="absolute top-3 right-3 z-10 grid size-11 place-items-center border-2 border-ink bg-brand font-black text-white no-underline transition-colors hover:bg-ink"
               state={{ from }}
               to={destination}
               transition="forward"
@@ -79,12 +79,12 @@ function MediaCard({
           )}
         </div>
       ) : (
-        <div className="grid aspect-[3/1] shrink-0 place-items-center border-b-2 border-ink bg-white px-5">
+        <div className="grid min-h-24 shrink-0 grid-cols-1 place-items-center border-b-2 border-ink bg-white px-3">
           {asset.url ? (
             // oxlint-disable-next-line jsx-a11y/media-has-caption
             <audio
               aria-label={`${label}: ${asset.id}`}
-              className="mx-auto block w-full"
+              className="mx-auto block w-full min-w-0"
               controls
               preload="none"
             >
@@ -104,7 +104,7 @@ function MediaCard({
           {!isVideo && asset.url ? (
             <TransitionLink
               aria-label={t("common.open", { name: asset.id })}
-              className="underline decoration-2 underline-offset-4 hover:bg-brand-soft"
+              className="flex min-h-11 items-center underline decoration-2 underline-offset-4 hover:bg-brand-soft"
               state={{ from }}
               to={destination}
               transition="forward"
@@ -139,7 +139,6 @@ function MediaCard({
 
 function MediaSection({
   media,
-  eyebrow,
   from,
   locale,
   title,
@@ -147,8 +146,7 @@ function MediaSection({
   tone,
   variant,
 }: {
-  media: MediaCollectionItem[];
-  eyebrow?: string;
+  media: StoryMediaReference[];
   from: string;
   locale: Locale;
   title: string;
@@ -164,24 +162,24 @@ function MediaSection({
   return (
     <section className="mt-[clamp(4rem,9vw,8rem)]">
       <SectionHeading
-        eyebrow={eyebrow ?? t("story.media")}
+        eyebrow={t("story.media")}
         meta={new Intl.NumberFormat().format(media.length)}
         title={title}
         tone={tone}
       />
       {visibleMedia.length ? (
-        <ArtworkGrid
-          className={variant === "video" ? "grid-cols-1 md:grid-cols-1 xl:grid-cols-1" : undefined}
-        >
-          {visibleMedia.map((item) => (
+        <LazyAssetGrid
+          singleColumn={variant === "video"}
+          items={visibleMedia}
+          renderItem={(item) => (
             <MediaCard
               from={from}
-              key={`${mediaFields(item).category}:${mediaFields(item).id}`}
+              key={`${item.asset.category}:${item.asset.id}`}
               locale={locale}
               media={item}
             />
-          ))}
-        </ArtworkGrid>
+          )}
+        />
       ) : (
         <p className={tone === "dark" ? "m-0 text-white/70" : "m-0 text-muted"}>
           {t("story.noMediaInCategory", { category: title })}
@@ -268,44 +266,5 @@ export function OpeningMediaCollection({
       tone={tone}
       variant="video"
     />
-  );
-}
-
-export function MediaResourceCollection({
-  from,
-  locale,
-  media,
-}: {
-  from: string;
-  locale: Locale;
-  media: OrphanNarrativeMediaAsset[];
-}) {
-  const { t } = useUi();
-  const videos = media.filter((item) => item.category === "video");
-  const audio = media.filter((item) => item.category === "audio");
-
-  return (
-    <>
-      <MediaSection
-        eyebrow={t("orphan.assetCategory")}
-        from={from}
-        locale={locale}
-        media={videos}
-        showEmpty
-        title={t("story.video")}
-        tone="light"
-        variant="video"
-      />
-      <MediaSection
-        eyebrow={t("orphan.assetCategory")}
-        from={from}
-        locale={locale}
-        media={audio}
-        showEmpty
-        title={t("story.audio")}
-        tone="light"
-        variant="audio"
-      />
-    </>
   );
 }

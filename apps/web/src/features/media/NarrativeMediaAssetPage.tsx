@@ -28,7 +28,7 @@ function isNarrativeMediaCategory(value: string | undefined): value is Narrative
 
 function MediaPlayer({ media }: { media: NarrativeMediaAsset }) {
   return (
-    <figure className="m-0 grid min-h-44 place-items-center overflow-hidden border-[3px] border-ink bg-black">
+    <figure className="m-0 grid min-h-44 grid-cols-1 place-items-center overflow-hidden border-[3px] border-ink bg-black">
       {media.category === "video" ? (
         // oxlint-disable-next-line jsx-a11y/media-has-caption
         <video className="block h-auto w-full" controls preload="metadata">
@@ -36,7 +36,7 @@ function MediaPlayer({ media }: { media: NarrativeMediaAsset }) {
         </video>
       ) : (
         // oxlint-disable-next-line jsx-a11y/media-has-caption
-        <audio className="mx-4 w-[calc(100%_-_2rem)] max-w-3xl" controls preload="metadata">
+        <audio className="min-w-0 w-[calc(100%_-_2rem)] max-w-3xl" controls preload="metadata">
           <source src={media.url} type={media.mime} />
         </audio>
       )}
@@ -56,7 +56,7 @@ function CollectionReferences({
   if (!collections.length) return null;
 
   return (
-    <section className="mt-[clamp(4rem,9vw,8rem)]" aria-labelledby="media-collections-title">
+    <section className="mt-[clamp(2.5rem,6cqi,6rem)]" aria-labelledby="media-collections-title">
       <SectionHeading
         eyebrow={t("mediaAsset.collectionUsage")}
         meta={new Intl.NumberFormat(language).format(collections.length)}
@@ -79,7 +79,7 @@ function CollectionReferences({
               <Eyebrow>{hierarchy}</Eyebrow>
               <h3 className="m-0 text-2xl font-black" lang={language}>
                 <TransitionLink
-                  className="hover:bg-brand-soft"
+                  className="inline-flex min-h-11 items-center [overflow-wrap:anywhere] hover:bg-brand-soft"
                   to={storyParentPath(locale, parent)}
                   transition="forward"
                 >
@@ -145,6 +145,7 @@ export function NarrativeMediaAssetPage() {
     <ArchivePage description={`${kindLabel} · ${media.id}`} title={media.id}>
       <BackLink to={backTo}>{t("mediaAsset.backToCollection")}</BackLink>
       <PageHeader
+        identifier
         eyebrow={t("mediaAsset.record", { kind: kindLabel })}
         meta={
           <>
@@ -154,11 +155,11 @@ export function NarrativeMediaAssetPage() {
         }
         title={media.id}
       />
-      <div className="mt-12 grid items-start gap-8 min-[56rem]:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[46rem]/page:mt-9 @min-[46rem]/page:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
         <MediaPlayer media={media} />
         <aside
           aria-label={t("mediaAsset.detailsLabel")}
-          className="border-2 border-ink bg-surface p-6 min-[56rem]:sticky min-[56rem]:top-6"
+          className="min-w-0 border-2 border-ink bg-surface p-4 sm:p-6 @min-[46rem]/page:sticky @min-[46rem]/page:top-20 min-[56.001rem]:top-6"
         >
           <Eyebrow>{t("mediaAsset.archiveIdentity")}</Eyebrow>
           <code className="mb-8 block break-words text-sm font-extrabold" translate="no">

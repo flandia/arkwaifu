@@ -73,6 +73,11 @@
     var(--duration-move) ease-in-out both slide;
 }
 
+/* Keep a scrolled document from collapsing during WebKit's transition capture. */
+html:active-view-transition #main-content {
+  min-height: 100dvh;
+}
+
 ::view-transition-group(.morph) {
   animation-duration: var(--duration-move);
 }
@@ -85,6 +90,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
   html[data-navigation-pending="true"]::after {
     animation: none;
     transform: scaleX(1);

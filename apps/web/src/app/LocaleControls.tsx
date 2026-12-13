@@ -4,7 +4,7 @@ import { localeNames, type Locale } from "../api/types";
 import { useUi, useUiLanguage, type UiLanguage } from "../i18n";
 
 const controlClass =
-  "min-h-11 min-w-40 border-2 border-ink bg-surface px-3 py-2 font-bold text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink";
+  "min-h-11 w-full min-w-0 rounded-none border-2 border-ink bg-surface px-2 sm:px-3 min-[74rem]:min-w-40 py-2 font-bold text-ink focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 export function LocaleControls({ locale }: { locale: Locale }) {
   const { t } = useUi();
@@ -37,12 +37,12 @@ export function LocaleControls({ locale }: { locale: Locale }) {
   return (
     <div
       aria-busy={isLocalePending || undefined}
-      className="grid w-full gap-3 sm:grid-cols-2 min-[74rem]:flex min-[74rem]:w-auto"
+      className="grid w-full grid-cols-2 items-end gap-3 min-[74rem]:flex min-[74rem]:w-auto"
     >
       <span aria-live="polite" className="sr-only">
         {isLocalePending ? t("loading.message") : ""}
       </span>
-      <label className="grid gap-1 text-[0.68rem] font-extrabold tracking-wider uppercase min-[74rem]:grid-cols-[auto_minmax(10rem,1fr)] min-[74rem]:items-center">
+      <label className="grid min-w-0 gap-1 text-[0.68rem] font-extrabold tracking-wider uppercase min-[74rem]:grid-cols-[auto_minmax(10rem,1fr)] min-[74rem]:items-center">
         <span>{t("utility.archiveLocale")}</span>
         <select
           className={controlClass}
@@ -59,7 +59,7 @@ export function LocaleControls({ locale }: { locale: Locale }) {
         </select>
       </label>
 
-      <label className="grid gap-1 text-[0.68rem] font-extrabold tracking-wider uppercase min-[74rem]:grid-cols-[auto_minmax(9rem,1fr)] min-[74rem]:items-center">
+      <label className="grid min-w-0 gap-1 text-[0.68rem] font-extrabold tracking-wider uppercase min-[74rem]:grid-cols-[auto_minmax(9rem,1fr)] min-[74rem]:items-center">
         <span>{t("utility.uiLanguage")}</span>
         <select
           className={controlClass}

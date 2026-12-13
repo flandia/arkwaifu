@@ -1,13 +1,15 @@
-import { use, useLayoutEffect, useRef } from "react";
+import { use, useLayoutEffect, useMemo, useRef } from "react";
 import { useParams } from "react-router";
 import { getMovement } from "../../api/scores";
 import type { MovementDetail, SectionItem, SectionSummary, MovementDivider } from "../../api/types";
 import { useUi } from "../../i18n";
 import { localeLanguageTag, requiredLocale } from "../../navigation";
 import { ArchivePage, BackLink, EmptyState } from "../../shared/Page";
+import { CollectionSearch, NoMatches, useCollectionQuery } from "../../shared/CollectionIndex";
 import { Eyebrow } from "../../shared/ui/Typography";
 import { ScoreBackdrop, ScoreImageAsset } from "../hierarchy/ScoreVisual";
 import { MainThemeSectionRow, SectionCard, MovementDividerCard } from "./ScoreCards";
+import { matchingSections, movementSections } from "./sections";
 
 function lastDivider(movement: MovementDetail): MovementDivider | undefined {
   return movement.items.findLast((item): item is MovementDivider => item.kind === "divider");
@@ -17,13 +19,8 @@ function lastSection(movement: MovementDetail): SectionItem | undefined {
   return movement.items.findLast((item): item is SectionItem => item.kind === "section");
 }
 
-function movementSections(movement: MovementDetail): SectionSummary[] {
-  return movement.items.flatMap((item) => (item.kind === "section" ? [item.section] : []));
-}
-
-function MainlineSectionShortcuts({ movement }: { movement: MovementDetail }) {
+function MainlineSectionShortcuts({ sections }: { sections: SectionSummary[] }) {
   const { t } = useUi();
-  const sections = movementSections(movement);
   if (!sections.length) return null;
 
   return (
@@ -34,6 +31,7 @@ function MainlineSectionShortcuts({ movement }: { movement: MovementDetail }) {
             <a
               className="group relative grid aspect-square overflow-hidden bg-black text-white no-underline"
               href={`#movement-section-${section.id}`}
+              aria-label={section.name || section.id}
               title={section.name}
             >
               <ScoreImageAsset
@@ -107,6 +105,11 @@ export function MovementPage() {
   const movement = use(getMovement(locale, params["movement-id"] ?? ""));
   const language = localeLanguageTag(locale);
   const isMainline = movement.id === "mainline";
+  const { query, term, setQuery } = useCollectionQuery();
+  const sections = useMemo(
+    () => matchingSections(movementSections(movement), term, t),
+    [movement, term, t],
+  );
   const activeSplit = isMainline ? lastDivider(movement) : undefined;
   const activeSection = isMainline ? lastSection(movement)?.section : undefined;
   const heroVideo = activeSplit?.video ?? movement.backgroundVideo;
@@ -167,29 +170,29 @@ export function MovementPage() {
       theme="dark"
       title={movement.name || t("score.untitledMovement")}
     >
-      {isMainline ? (
-        <>
-          <BackLink tone="dark" to={`/${locale}/scores`}>
-            {t("score.backToScores")}
-          </BackLink>
-          {hero}
-          <MainlineSectionShortcuts movement={movement} />
-        </>
-      ) : (
-        <>
-          <BackLink tone="dark" to={`/${locale}/scores`}>
-            {t("score.backToScores")}
-          </BackLink>
-          {hero}
-        </>
+      <BackLink tone="dark" to={`/${locale}/scores`}>
+        {t("score.backToScores")}
+      </BackLink>
+      {hero}
+      {movement.items.length > 0 && (
+        <div className="mt-8">
+          <CollectionSearch
+            query={query}
+            onQuery={setQuery}
+            label={t("score.searchSections")}
+            tone="dark"
+          />
+        </div>
       )}
-
-      {movement.items.length ? <h2 className="sr-only">{t("score.orderedSections")}</h2> : null}
-      {movement.items.length ? (
+      {isMainline && !term && <MainlineSectionShortcuts sections={sections} />}
+      {sections.length ? <h2 className="sr-only">{t("score.orderedSections")}</h2> : null}
+      {sections.length || (!term && movement.items.length) ? (
         isMainline ? (
           <ol aria-label={t("score.orderedSections")} className="mt-16 grid list-none gap-8 p-0">
-            {movement.items.map((item) =>
-              item.kind === "divider" ? (
+            {movement.items.map((item) => {
+              if (term && (item.kind === "divider" || !sections.includes(item.section)))
+                return null;
+              return item.kind === "divider" ? (
                 <MovementDividerCard divider={item} key={`divider:${item.id}`} />
               ) : (
                 <MainThemeSectionRow
@@ -198,20 +201,18 @@ export function MovementPage() {
                   movementID={movement.id}
                   section={item.section}
                 />
-              ),
-            )}
+              );
+            })}
           </ol>
         ) : (
-          <SectionList
-            locale={locale}
-            movementID={movement.id}
-            sections={movementSections(movement)}
-          />
+          <SectionList locale={locale} movementID={movement.id} sections={sections} />
         )
+      ) : term ? (
+        <NoMatches onClear={() => setQuery("")} />
       ) : (
-        <div className="text-ink">
-          <EmptyState title={t("score.noSections")}>{t("score.noSectionsHint")}</EmptyState>
-        </div>
+        <EmptyState tone="dark" title={t("score.noSections")}>
+          {t("score.noSectionsHint")}
+        </EmptyState>
       )}
     </ArchivePage>
   );

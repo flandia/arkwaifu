@@ -44,6 +44,7 @@ export function MaterialAssetDetailPage() {
     <ArchivePage description={`${categoryName} · ${source.id}`} title={source.id}>
       <BackLink to={backTo}>{t("artwork.backToCollection")}</BackLink>
       <PageHeader
+        identifier
         eyebrow={t("artwork.sourceRecord", { category: categoryName })}
         meta={
           <>
@@ -56,7 +57,7 @@ export function MaterialAssetDetailPage() {
         }
         title={source.id}
       />
-      <div className="mt-12 grid items-start gap-8 min-[56rem]:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[46rem]/page:mt-9 @min-[46rem]/page:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
         <figure
           className="checkerboard m-0 grid place-items-center overflow-hidden border-[3px] border-ink"
           style={{ aspectRatio: `${source.width} / ${source.height}` }}
@@ -71,7 +72,7 @@ export function MaterialAssetDetailPage() {
         </figure>
         <aside
           aria-label={t("artwork.sourceDetailsLabel")}
-          className="border-2 border-ink bg-surface p-6 min-[56rem]:sticky min-[56rem]:top-6"
+          className="min-w-0 border-2 border-ink bg-surface p-4 sm:p-6 @min-[46rem]/page:sticky @min-[46rem]/page:top-20 min-[56.001rem]:top-6"
         >
           <Eyebrow>{t("artwork.archiveIdentity")}</Eyebrow>
           <code className="mb-8 block break-words text-sm font-extrabold" translate="no">
@@ -103,7 +104,7 @@ export function MaterialAssetDetailPage() {
           </div>
         </aside>
       </div>
-      <section className="mt-[clamp(4rem,9vw,8rem)]" aria-labelledby="source-used-by-title">
+      <section className="mt-[clamp(2.5rem,6cqi,6rem)]" aria-labelledby="source-used-by-title">
         <SectionHeading
           eyebrow={t("artwork.reverseReferences")}
           meta={new Intl.NumberFormat(language).format(source.reverseReferences.length)}

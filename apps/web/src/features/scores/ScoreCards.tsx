@@ -105,27 +105,40 @@ export function SectionCard({
   locale,
   movementID,
   section,
-  textBelow = false,
+  layout = "overlay",
 }: {
   locale: Locale;
   movementID: string;
   section: SectionSummary;
-  textBelow?: boolean;
+  layout?: "overlay" | "below" | "above";
 }) {
   const { t } = useUi();
   const language = localeLanguageTag(locale);
+  const stacked = layout !== "overlay";
+  const heading = (
+    <>
+      <Eyebrow className="text-white/60">{t(`score.sectionTypes.${section.type}`)}</Eyebrow>
+      <h3
+        className="mb-3 break-words text-[clamp(1.7rem,3vw,3rem)] leading-none font-black"
+        lang={language}
+      >
+        {section.name || t("score.untitledSection")}
+      </h3>
+    </>
+  );
   return (
     <li className="min-w-0 [contain-intrinsic-block-size:auto_34rem] [content-visibility:auto]">
       <TransitionLink
         className={
-          textBelow
+          stacked
             ? "group block w-full overflow-hidden bg-black text-white no-underline @container/card"
             : "group relative grid w-full grid-cols-1 overflow-hidden bg-transparent text-white no-underline @container/card"
         }
         to={`/${locale}/scores/${encodeURIComponent(movementID)}/${encodeURIComponent(section.id)}`}
         transition="forward"
       >
-        {textBelow ? (
+        {layout === "above" && heading}
+        {stacked ? (
           <div className="relative overflow-hidden bg-black" style={imageRatio(section)}>
             <ScoreImageAsset
               alt=""
@@ -149,23 +162,21 @@ export function SectionCard({
         )}
         <div
           className={
-            textBelow
+            stacked
               ? "border-t border-white/20 p-6"
               : "relative z-10 col-start-1 row-start-1 mt-auto flex flex-col justify-end p-6"
           }
         >
-          <ScoreImageAsset
-            alt=""
-            asset={section.titleImage}
-            className="mb-5 max-h-24 max-w-full object-contain object-left"
-          />
-          <Eyebrow className="text-white/60">{t(`score.sectionTypes.${section.type}`)}</Eyebrow>
-          <h3
-            className="mb-3 break-words text-[clamp(1.7rem,3vw,3rem)] leading-none font-black"
-            lang={language}
-          >
-            {section.name || t("score.untitledSection")}
-          </h3>
+          {layout !== "above" && (
+            <>
+              <ScoreImageAsset
+                alt=""
+                asset={section.titleImage}
+                className="mb-5 max-h-24 max-w-full object-contain object-left"
+              />
+              {heading}
+            </>
+          )}
           <p
             className="mb-6 hidden leading-relaxed text-white/65 @min-[24rem]/card:line-clamp-3"
             lang={language}

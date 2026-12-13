@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, type ErrorInfo } from "react";
+import { lazy, Suspense, useLayoutEffect, useRef, type ErrorInfo } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
 import {
   Navigate,
@@ -104,11 +104,12 @@ function ScrollManager() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const previousPathname = useRef(pathname);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const pathChanged = previousPathname.current !== pathname;
     previousPathname.current = pathname;
     if (!pathChanged || navigationType === "POP") return;
-    document.querySelector<HTMLElement>("#main-content")?.focus({ preventScroll: true });
+    const content = document.querySelector<HTMLElement>("#main-content");
+    if (!content?.contains(document.activeElement)) content?.focus({ preventScroll: true });
     window.scrollTo({ left: 0, top: 0, behavior: "auto" });
   }, [navigationType, pathname]);
   return null;

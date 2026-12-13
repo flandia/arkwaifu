@@ -9,11 +9,7 @@ import {
   requiredLocale,
   TransitionLink,
 } from "../../navigation";
-import {
-  AnimatedListItem,
-  CollectionControls,
-  useCollectionIndex,
-} from "../../shared/CollectionIndex";
+import { CollectionControls, NoMatches, useCollectionIndex } from "../../shared/CollectionIndex";
 import { ArchivePage, EmptyState, PageHeader } from "../../shared/Page";
 import { CardBackdrop } from "../../shared/ui/CardBackdrop";
 import { Eyebrow } from "../../shared/ui/Typography";
@@ -101,9 +97,9 @@ function GalleryIndexCard({
 }) {
   const { t } = useUi();
   return (
-    <article className="min-w-0 [contain-intrinsic-block-size:auto_21rem] [content-visibility:auto]">
+    <article className="min-w-0">
       <TransitionLink
-        className="group relative flex min-h-84 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-6 text-white no-underline"
+        className="group relative flex h-full min-h-64 @min-[44rem]/page:min-h-80 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-6 text-white no-underline"
         to={`/${locale}/galleries/${encodeURIComponent(gallery.id)}`}
         transition="forward"
       >
@@ -120,7 +116,7 @@ function GalleryIndexCard({
         <div className="relative z-10">
           <Eyebrow className="text-white/75">{t("gallery.collection")}</Eyebrow>
           <h4
-            className="mb-3 break-words text-[clamp(1.6rem,3vw,2.7rem)] leading-none font-black text-balance"
+            className="mb-3 break-words text-[clamp(1.6rem,3.5cqi,2.7rem)] leading-[1.1] font-black text-balance"
             lang={localeLanguageTag(locale)}
           >
             {gallery.name || t("gallery.untitled")}
@@ -151,16 +147,13 @@ function GalleryBranch({
   const galleryCount = branch.owners.reduce((count, owner) => count + owner.galleries.length, 0);
 
   return (
-    <section
-      aria-labelledby={`gallery-branch-${kind}-${branch.key}`}
-      className="[contain-intrinsic-block-size:auto_42rem] [content-visibility:auto]"
-    >
-      <div className="mb-10 grid grid-cols-[minmax(0,1fr)_auto] items-end border-b-[3px] border-ink pb-4">
+    <section aria-labelledby={`gallery-branch-${kind}-${branch.key}`}>
+      <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 border-b-[3px] border-ink pb-4">
         <Eyebrow className="col-span-full">
           {kind === "score" ? t("score.movement") : t("archive.categoryEyebrow")}
         </Eyebrow>
         <h3
-          className="m-0 max-w-[24ch] text-[clamp(2rem,4vw,4rem)] leading-none font-black tracking-[-0.035em] uppercase"
+          className="m-0 max-w-[24ch] text-[clamp(1.65rem,4.75cqi,3.75rem)] leading-[1.08] [overflow-wrap:anywhere] font-black tracking-[-0.035em] uppercase"
           id={`gallery-branch-${kind}-${branch.key}`}
           lang={localeLanguageTag(locale)}
         >
@@ -170,13 +163,16 @@ function GalleryBranch({
           {new Intl.NumberFormat(localeLanguageTag(locale)).format(galleryCount)}
         </span>
       </div>
-      <div className="grid border-t-2 border-l-2 border-ink md:grid-cols-2">
+      <div className="grid border-t-2 border-l-2 border-ink @min-[40rem]/page:grid-cols-2">
         {branch.owners
           .flatMap((owner) => owner.galleries)
           .map((gallery, itemIndex) => (
-            <AnimatedListItem id={gallery.id} key={gallery.id}>
-              <GalleryIndexCard gallery={gallery} index={itemIndex} locale={locale} />
-            </AnimatedListItem>
+            <GalleryIndexCard
+              key={gallery.id}
+              gallery={gallery}
+              index={itemIndex}
+              locale={locale}
+            />
           ))}
       </div>
     </section>
@@ -198,16 +194,16 @@ function GalleryFamily({
 
   return (
     <section aria-labelledby={`gallery-family-${kind}`}>
-      <div className="mb-14 border-b-4 border-ink pb-5">
+      <div className="mb-6 border-b-4 border-ink pb-4 @min-[44rem]/page:mb-8">
         <Eyebrow>{t("gallery.collection")}</Eyebrow>
         <h2
-          className="m-0 text-[clamp(2.8rem,7vw,7rem)] leading-[0.82] font-black tracking-[-0.055em] uppercase"
+          className="m-0 text-[clamp(2.25rem,7cqi,6rem)] leading-[1.04] font-black tracking-[-0.035em] [overflow-wrap:anywhere] uppercase"
           id={`gallery-family-${kind}`}
         >
           {title}
         </h2>
       </div>
-      <div className="grid gap-20">
+      <div className="grid gap-12 @min-[44rem]/page:gap-16">
         {branches.map((branch) => (
           <GalleryBranch branch={branch} key={branch.key} kind={kind} locale={locale} />
         ))}
@@ -240,10 +236,12 @@ export function GalleryIndexPage() {
         query={index.query}
       />
       {hasGalleries ? (
-        <div className="grid gap-28">
+        <div className="grid gap-16 @min-[44rem]/page:gap-20">
           <GalleryFamily branches={hierarchy.archive} kind="archive" locale={locale} />
           <GalleryFamily branches={hierarchy.score} kind="score" locale={locale} />
         </div>
+      ) : index.term && galleries.length ? (
+        <NoMatches onClear={() => index.setQuery("")} />
       ) : (
         <EmptyState title={t("gallery.noMatching")}>{t("gallery.noMatchingHint")}</EmptyState>
       )}

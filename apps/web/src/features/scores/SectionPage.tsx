@@ -32,6 +32,7 @@ export function SectionPage() {
   const heroBackground = section.retroBackground ?? section.background ?? section.keyVisual;
   const heroRef = useRef<HTMLElement>(null);
   const [heroPassed, setHeroPassed] = useState(false);
+  const tone = heroPassed ? "light" : "dark";
 
   useEffect(() => {
     const hero = heroRef.current;
@@ -55,24 +56,26 @@ export function SectionPage() {
     <ArchivePage
       description={section.description || t("score.sectionDescription")}
       image={heroBackground?.image?.url ?? section.keyVisual?.image?.url ?? undefined}
-      theme={heroPassed ? "light" : "dark"}
+      theme={tone}
       title={section.name || t("score.untitledSection")}
     >
-      <BackLink tone="dark" to={`/${locale}/scores/${encodeURIComponent(movement.id)}`}>
+      <BackLink tone={tone} to={`/${locale}/scores/${encodeURIComponent(movement.id)}`}>
         {t("score.backToMovement", { name: movement.name })}
       </BackLink>
 
-      <header className="mb-9 border-b-[3px] border-white/35 pb-[clamp(2rem,5vw,4rem)]">
-        <Eyebrow className="text-white/60">
+      <header className="mb-6 border-b-[3px] border-current/35 pb-[clamp(1.25rem,3cqi,2.5rem)]">
+        <Eyebrow className={heroPassed ? "text-muted" : "text-white/60"}>
           {movement.name} / {t(`score.sectionTypes.${section.type}`)}
         </Eyebrow>
         <h1
-          className="mb-6 max-w-[15ch] font-display text-[clamp(3.2rem,8vw,7rem)] leading-[0.88] font-black tracking-[-0.035em] uppercase"
+          className="mb-5 max-w-[18ch] font-display text-[clamp(2.625rem,11cqi,7rem)] leading-[1.04] [overflow-wrap:anywhere] font-black tracking-[-0.035em] uppercase"
           lang={language}
         >
           {section.name || t("score.untitledSection")}
         </h1>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs text-white/55">
+        <div
+          className={`flex flex-wrap gap-x-6 gap-y-2 font-mono text-xs ${heroPassed ? "text-muted" : "text-white/55"}`}
+        >
           <code translate="no">{section.id}</code>
           <span>{t("story.count", { count: section.stories.length })}</span>
         </div>
@@ -110,30 +113,21 @@ export function SectionPage() {
       </section>
 
       <div className="mt-16 bg-transparent px-[clamp(1rem,4vw,4rem)] pt-1 pb-[clamp(2rem,6vw,6rem)]">
-        <StoryRecords
-          basePath={basePath}
-          locale={locale}
-          stories={section.stories}
-          tone={heroPassed ? "light" : "dark"}
-        />
+        <StoryRecords basePath={basePath} locale={locale} stories={section.stories} tone={tone} />
         {section.gallery ? (
-          <GalleryGroups
-            gallery={section.gallery}
-            locale={locale}
-            tone={heroPassed ? "light" : "dark"}
-          />
+          <GalleryGroups gallery={section.gallery} locale={locale} tone={tone} />
         ) : null}
         <OpeningMediaCollection
           from={`${location.pathname}${location.search}`}
           locale={locale}
           media={section.openingMedia}
-          tone={heroPassed ? "light" : "dark"}
+          tone={tone}
         />
         <StoryMediaCollection
           from={`${location.pathname}${location.search}`}
           locale={locale}
           media={section.media}
-          tone={heroPassed ? "light" : "dark"}
+          tone={tone}
         />
         <ArtworkCollection
           artworks={section.imageReferences}
@@ -141,7 +135,7 @@ export function SectionPage() {
           from={`${location.pathname}${location.search}`}
           language={language}
           locale={locale}
-          tone={heroPassed ? "light" : "dark"}
+          tone={tone}
         />
       </div>
     </ArchivePage>

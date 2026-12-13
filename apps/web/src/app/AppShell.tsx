@@ -10,7 +10,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { locale: rawLocale } = useParams();
   const locale = isLocale(rawLocale) ? rawLocale : "CN";
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 56.001rem)");
@@ -21,18 +20,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => desktop.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const restoreMenuFocus = () => window.setTimeout(() => menuButtonRef.current?.focus(), 0);
-    dialog.addEventListener("close", restoreMenuFocus);
-    return () => dialog.removeEventListener("close", restoreMenuFocus);
-  }, []);
-
-  function openMenu() {
-    dialogRef.current?.showModal();
-  }
-
   function closeMenu() {
     dialogRef.current?.close();
   }
@@ -42,10 +29,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <a
         className="fixed top-3 left-3 z-[1000] -translate-y-[160%] bg-signal px-4 py-3 font-extrabold text-ink focus:translate-y-0"
         href="#main-content"
+        tabIndex={0}
       >
         {t("navigation.skipToContent")}
       </a>
-      <div className="min-h-screen bg-paper pt-[calc(4rem+env(safe-area-inset-top))] min-[56.001rem]:grid min-[56.001rem]:grid-cols-[20rem_minmax(0,1fr)] min-[56.001rem]:pt-0">
+      <div className="min-h-dvh bg-paper pt-[calc(4rem+env(safe-area-inset-top))] min-[56.001rem]:grid min-[56.001rem]:grid-cols-[20rem_minmax(0,1fr)] min-[56.001rem]:pt-0">
         <aside
           aria-label={t("navigation.siteLabel")}
           className="scrollbar-none sticky top-0 hidden h-screen overflow-y-auto overscroll-contain border-r-2 border-ink min-[56.001rem]:block"
@@ -59,10 +47,14 @@ export function AppShell({ children }: { children: ReactNode }) {
           style={{ viewTransitionName: "persistent-mobile-header" }}
         >
           <button
+            aria-controls="site-drawer"
+            aria-haspopup="dialog"
             aria-label={t("navigation.open")}
             className="grid h-16 w-16 place-content-center gap-1 border-0 border-r-2 border-ink bg-brand text-white hover:bg-ink"
-            onClick={openMenu}
-            ref={menuButtonRef}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              dialogRef.current?.showModal();
+            }}
             type="button"
           >
             <span className="block h-0.5 w-6 bg-current" aria-hidden="true" />
@@ -88,6 +80,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           onClick={(event) => {
             if (event.target === event.currentTarget) closeMenu();
           }}
+          id="site-drawer"
           ref={dialogRef}
         >
           <button
@@ -103,10 +96,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </dialog>
 
-        <div className="min-w-0 bg-paper">
+        <div className="grid min-h-[calc(100dvh-4rem-env(safe-area-inset-top))] min-w-0 grid-cols-1 grid-rows-[auto_1fr] min-[56.001rem]:min-h-dvh">
           <section
             aria-label={t("utility.statusAndLocale")}
-            className="grid min-h-18 gap-3 border-b-2 border-ink bg-surface px-[max(1rem,env(safe-area-inset-left))] py-3 min-[74rem]:flex min-[74rem]:items-center min-[74rem]:justify-between min-[74rem]:px-10"
+            className="grid min-h-18 gap-3 border-b-2 border-ink bg-surface px-[max(clamp(1.25rem,4vw,4rem),env(safe-area-inset-left))] py-3 min-[74rem]:flex min-[74rem]:items-center min-[74rem]:justify-between"
             style={{ viewTransitionName: "persistent-utility" }}
           >
             <p className="hidden items-center gap-2 font-mono text-xs tracking-wider uppercase min-[74rem]:flex">
@@ -115,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </p>
             <LocaleControls locale={locale} />
           </section>
-          <main className="min-h-[calc(100vh-12rem)]" id="main-content" tabIndex={-1}>
+          <main className="grid min-w-0 grid-cols-1" id="main-content" tabIndex={-1}>
             {children}
           </main>
         </div>

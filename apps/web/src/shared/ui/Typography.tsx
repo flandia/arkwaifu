@@ -33,7 +33,7 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        "mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-end border-b-[3px] pb-4",
+        "mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 @min-[44rem]/page:mb-7 border-b-[3px] pb-4",
         tone === "dark" ? "border-white/30" : "border-ink",
         className,
       )}
@@ -41,7 +41,7 @@ export function SectionHeading({
     >
       {eyebrow ? <Eyebrow className="col-span-full">{eyebrow}</Eyebrow> : null}
       <h2
-        className="m-0 max-w-[22ch] text-[clamp(2rem,4vw,4rem)] leading-none font-black tracking-[-0.035em] uppercase"
+        className="m-0 max-w-[22ch] text-[clamp(1.75rem,5.5cqi,4rem)] leading-[1.08] [overflow-wrap:anywhere] font-black tracking-[-0.035em] uppercase"
         id={titleId}
       >
         {title}

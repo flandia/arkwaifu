@@ -59,7 +59,7 @@ function NavItem({
               {index}
             </span>
           ))}
-        <strong className="flex min-h-7 min-w-0 translate-y-[0.06em] items-center leading-none">
+        <strong className="flex min-h-7 min-w-0 translate-y-[0.06em] items-center leading-tight [overflow-wrap:anywhere]">
           {label}
         </strong>
       </TransitionLink>
@@ -117,7 +117,7 @@ export function SiteNavigation({
   return (
     <div className="flex min-h-full flex-col bg-ink text-white">
       <TransitionLink
-        className="flex aspect-square w-full shrink-0 flex-col items-center justify-center border-b-2 border-white/20 bg-white px-5 text-center text-ink no-underline transition-colors hover:bg-paper"
+        className="flex aspect-square max-h-[clamp(13rem,32svh,20rem)] w-full shrink-0 flex-col items-center justify-center border-b-2 border-white/20 bg-white px-5 text-center text-ink no-underline transition-colors hover:bg-paper"
         onClick={onNavigate}
         to={`/${locale}`}
       >

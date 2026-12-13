@@ -27,6 +27,7 @@ export function PresentationAssetDetailPage() {
     <ArchivePage description={`${asset.category} · ${asset.id}`} title={asset.id}>
       <BackLink to={backTo}>{t("presentation.back")}</BackLink>
       <PageHeader
+        identifier
         eyebrow={t("presentation.record")}
         meta={
           <>
@@ -36,8 +37,8 @@ export function PresentationAssetDetailPage() {
         }
         title={asset.id}
       />
-      <div className="mt-12 grid items-start gap-8 min-[56rem]:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
-        <figure className="checkerboard m-0 grid min-h-72 place-items-center overflow-hidden border-[3px] border-ink bg-black">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[46rem]/page:mt-9 @min-[46rem]/page:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
+        <figure className="checkerboard m-0 grid min-h-56 grid-cols-1 place-items-center overflow-hidden border-[3px] border-ink bg-black">
           {asset.format === "image" ? (
             <img alt={asset.id} className="max-h-[75vh] w-full object-contain" src={asset.url} />
           ) : (
@@ -49,7 +50,7 @@ export function PresentationAssetDetailPage() {
         </figure>
         <aside
           aria-label={t("presentation.identity")}
-          className="border-2 border-ink bg-surface p-6"
+          className="min-w-0 border-2 border-ink bg-surface p-4 sm:p-6 @min-[46rem]/page:sticky @min-[46rem]/page:top-20 min-[56.001rem]:top-6"
         >
           <Eyebrow>{t("presentation.identity")}</Eyebrow>
           <code className="mb-8 block break-all">
@@ -77,7 +78,7 @@ export function PresentationAssetDetailPage() {
           </ActionLink>
         </aside>
       </div>
-      <section className="mt-[clamp(4rem,9vw,8rem)]">
+      <section className="mt-[clamp(2.5rem,6cqi,6rem)]">
         <SectionHeading
           eyebrow={t("artwork.reverseReferences")}
           meta={new Intl.NumberFormat(language).format(asset.reverseReferences.length)}
@@ -97,7 +98,11 @@ export function PresentationAssetDetailPage() {
                 <Eyebrow>
                   {reference.ownerType} · {reference.role}
                 </Eyebrow>
-                <TransitionLink className="text-xl font-black" to={target} transition="forward">
+                <TransitionLink
+                  className="inline-flex min-h-11 items-center text-xl font-black [overflow-wrap:anywhere]"
+                  to={target}
+                  transition="forward"
+                >
                   {reference.name || reference.ownerID}
                 </TransitionLink>
               </article>

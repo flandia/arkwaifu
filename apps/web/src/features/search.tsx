@@ -66,13 +66,13 @@ function SearchResultCard({
   if (!path) return null;
 
   return (
-    <li className="min-w-0 [contain-intrinsic-block-size:auto_13rem] [content-visibility:auto]">
+    <li className="@container/result min-w-0 [contain-intrinsic-block-size:auto_11rem] [content-visibility:auto]">
       <TransitionLink
-        className="group grid min-h-48 grid-cols-[8rem_minmax(0,1fr)] border-r-2 border-b-2 border-ink bg-surface text-ink no-underline transition-colors hover:bg-brand-soft sm:grid-cols-[11rem_minmax(0,1fr)]"
+        className="group grid min-h-40 grid-cols-[clamp(5rem,32cqi,11rem)_minmax(0,1fr)] border-r-2 border-b-2 border-ink bg-surface text-ink no-underline transition-colors hover:bg-brand-soft @min-[26rem]/result:min-h-48"
         to={path}
         transition="forward"
       >
-        <div className="relative min-h-48 overflow-hidden border-r-2 border-ink bg-brand">
+        <div className="relative overflow-hidden border-r-2 border-ink bg-brand">
           {result.previewUrl ? (
             <img
               alt=""
@@ -91,20 +91,20 @@ function SearchResultCard({
             </span>
           )}
         </div>
-        <div className="min-w-0 p-5 sm:p-7">
+        <div className="min-w-0 self-center p-4 @min-[26rem]/result:p-5 @min-[34rem]/result:p-7">
           <Eyebrow className="text-muted">{resultKindLabel(result, t)}</Eyebrow>
           <h2
-            className="mb-3 break-words text-[clamp(1.35rem,3vw,2.4rem)] leading-none font-black text-balance"
+            className="mb-2 text-[clamp(1.25rem,5.5cqi,2.4rem)] leading-[1.12] font-black [overflow-wrap:anywhere] text-balance"
             lang={localeLanguageTag(locale)}
           >
             {result.title}
           </h2>
           {result.subtitle ? (
-            <p className="mb-3 line-clamp-2 max-w-2xl text-sm leading-relaxed text-muted">
+            <p className="mb-2 line-clamp-2 max-w-2xl text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">
               {result.subtitle}
             </p>
           ) : null}
-          <code className="break-all text-xs text-muted" translate="no">
+          <code className="block text-xs text-muted [overflow-wrap:anywhere]" translate="no">
             {result.id}
           </code>
         </div>
@@ -150,28 +150,28 @@ function SearchResults({ locale, query }: { locale: Locale; query: string }) {
   }, [locale, query]);
 
   if (state?.error) throw state.error;
-  const settled = Boolean(query) && state !== null;
+  const results = query ? state?.results : undefined;
 
   return (
     <>
       <p
-        className="m-0 mb-5 min-h-5 border-b-2 border-ink pb-8 text-sm text-muted md:mb-9"
+        className="m-0 mb-3 min-h-5 border-b-2 border-ink pb-4 text-sm text-muted tabular-nums"
         aria-live="polite"
         aria-atomic="true"
       >
         {query && !state
           ? t("search.loading")
-          : settled
-            ? t("search.resultCount", { count: state!.results.length })
+          : results
+            ? t("search.resultCount", { count: results.length })
             : null}
       </p>
       {!query ? (
         <EmptyState title={t("search.initial")}>{t("search.initialHint")}</EmptyState>
-      ) : settled && state!.results.length === 0 ? (
+      ) : !results ? null : results.length === 0 ? (
         <EmptyState title={t("search.noResults")}>{t("search.noResultsHint")}</EmptyState>
       ) : (
         <ol className="m-0 grid list-none grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),1fr))] border-t-2 border-l-2 border-ink p-0">
-          {state?.results.map((result, index) => (
+          {results.map((result, index) => (
             <SearchResultCard
               index={index}
               key={`${result.kind}:${result.category ?? ""}:${result.id}`}
@@ -224,7 +224,7 @@ export function SearchPage() {
         title={t("search.title")}
       />
 
-      <section className="mt-8 grid gap-3" aria-label={t("search.title")}>
+      <section className="mt-6 grid grid-cols-1 gap-3" aria-label={t("search.title")}>
         <label
           className="text-[0.68rem] font-extrabold tracking-[0.07em] uppercase"
           htmlFor={fieldID}
@@ -233,7 +233,7 @@ export function SearchPage() {
         </label>
         <input
           autoComplete="off"
-          className="min-h-14 w-full rounded-none border-2 border-ink bg-surface px-4 py-3 text-lg text-ink"
+          className="min-h-14 w-full min-w-0 rounded-none border-2 border-ink bg-surface px-4 py-3 text-lg text-ink"
           id={fieldID}
           name="q"
           onChange={(event) => {

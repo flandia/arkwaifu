@@ -1,5 +1,5 @@
 import { use, type ReactNode } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import { getNarrativeImageAssetWithMaterials } from "../../api/images";
 import { ApiError } from "../../api/client";
 import { getGallery } from "../../api/galleries";
@@ -54,7 +54,10 @@ function ViewerNavigation({
             to={memberPath(locale, galleryID, group.id, previous.cgID)}
             transition="back"
           >
-            ← {t("gallery.previous")}
+            <span>
+              <span aria-hidden="true">← </span>
+              {t("gallery.previous")}
+            </span>
           </TransitionLink>
         ) : (
           <span />
@@ -65,7 +68,10 @@ function ViewerNavigation({
             to={memberPath(locale, galleryID, group.id, next.cgID)}
             transition="forward"
           >
-            {t("gallery.next")} →
+            <span>
+              {t("gallery.next")}
+              <span aria-hidden="true"> →</span>
+            </span>
           </TransitionLink>
         ) : null}
       </div>
@@ -122,6 +128,7 @@ function GalleryGroupLayout({
 }) {
   const { t } = useUi();
   const { language: uiLanguage } = useUiLanguage();
+  const { pathname, search } = useLocation();
   const selectedIndex = group.references.indexOf(selected);
   const language = localeLanguageTag(locale);
   const title = group.name || gallery.name || t("gallery.untitledGroup");
@@ -155,41 +162,53 @@ function GalleryGroupLayout({
         titleLanguage={language}
       />
 
-      <div className="mt-12 grid items-start gap-8 min-[64rem]:grid-cols-[minmax(0,1fr)_18rem]">
-        <figure className="checkerboard m-0 grid min-h-96 place-items-center overflow-hidden border-[3px] border-ink">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 @min-[46rem]/page:mt-9 @min-[46rem]/page:grid-cols-[minmax(0,1fr)_18rem]">
+        <figure className="checkerboard m-0 grid min-h-44 grid-cols-1 place-items-center overflow-hidden border-[3px] border-ink">
           {media}
         </figure>
-        <aside
-          aria-label={t("gallery.groupArtworks")}
-          className="border-2 border-ink bg-surface p-5 min-[64rem]:sticky min-[64rem]:top-6"
-        >
-          <ViewerNavigation
-            group={group}
-            galleryID={gallery.id}
-            locale={locale}
-            selected={selected}
-          />
-          {artwork ? (
-            <div className="mt-6 grid gap-3">
-              <ActionLink download to={artwork.url}>
-                {t("artwork.downloadOriginal")}
-              </ActionLink>
-              <ActionLink
-                adornment="external"
-                rel="noreferrer"
-                target="_blank"
-                to={artwork.url}
-                variant="secondary"
-              >
-                {t("artwork.openOriginal")}
-              </ActionLink>
-            </div>
-          ) : null}
-        </aside>
+        {(artwork || group.references.length > 1) && (
+          <aside
+            aria-label={t("gallery.groupArtworks")}
+            className="min-w-0 border-2 border-ink bg-surface p-4 sm:p-5 @min-[46rem]/page:sticky @min-[46rem]/page:top-20 min-[56.001rem]:top-6"
+          >
+            {group.references.length > 1 && (
+              <ViewerNavigation
+                group={group}
+                galleryID={gallery.id}
+                locale={locale}
+                selected={selected}
+              />
+            )}
+            {artwork ? (
+              <div className="grid gap-3 not-first:mt-6">
+                <ActionLink download to={artwork.url}>
+                  {t("artwork.downloadOriginal")}
+                </ActionLink>
+                <ActionLink
+                  adornment="external"
+                  rel="noreferrer"
+                  target="_blank"
+                  to={artwork.url}
+                  variant="secondary"
+                >
+                  {t("artwork.openOriginal")}
+                </ActionLink>
+                <TransitionLink
+                  className="inline-flex min-h-11 items-center justify-center gap-2 text-xs font-black tracking-wide text-brand uppercase underline decoration-2 underline-offset-4 hover:bg-brand-soft"
+                  to={`/${locale}/assets/narrative/${artwork.category}/${encodeURIComponent(artwork.id)}`}
+                  state={{ from: pathname + search }}
+                  transition="forward"
+                >
+                  {t("gallery.openRecord")} <span aria-hidden="true">→</span>
+                </TransitionLink>
+              </div>
+            ) : null}
+          </aside>
+        )}
       </div>
 
       {sources.length && artwork ? (
-        <section className="mt-[clamp(4rem,9vw,8rem)]" aria-labelledby="gallery-source-panels">
+        <section className="mt-[clamp(2.5rem,6cqi,6rem)]" aria-labelledby="gallery-source-panels">
           <SectionHeading
             eyebrow={t("artwork.panelAssembly")}
             meta={new Intl.NumberFormat(uiLanguage).format(sources.length)}
@@ -237,7 +256,7 @@ function AvailableGalleryArtwork({
         <ArtworkImage
           artwork={artwork}
           alt={`${title} — ${selected.cgID}`}
-          className="block h-auto w-full object-contain"
+          className="block h-auto max-h-[80svh] w-full object-contain"
           priority
         />
       }

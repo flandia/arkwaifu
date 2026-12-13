@@ -1,4 +1,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
+import { useNearViewport } from "../useNearViewport";
+import { useReducedMotion } from "../useReducedMotion";
 import { cn } from "./cn";
 
 const scrims = {
@@ -25,19 +27,17 @@ export function CardBackdrop({
 }: CardBackdropProps) {
   const [failedSources, setFailedSources] = useState<ReadonlySet<string>>(() => new Set());
   const [loadedSources, setLoadedSources] = useState<ReadonlySet<string>>(() => new Set());
-  const [{ interval, startingPoint }] = useState(() => ({
-    interval: 10_000 + Math.floor(Math.random() * 10_001),
-    startingPoint: Math.random(),
-  }));
-  const usableSources = useMemo(() => {
-    const available = [...new Set(sources)]
-      .filter((source) => !failedSources.has(source))
-      .slice(0, 3);
-    const startIndex = Math.floor(startingPoint * available.length);
-    return [...available.slice(startIndex), ...available.slice(0, startIndex)];
-  }, [failedSources, sources, startingPoint]);
-  const previewCount = usableSources.length;
-  const canRotate = previewCount > 1 && usableSources.every((source) => loadedSources.has(source));
+  const [interval] = useState(() => 10_000 + Math.floor(Math.random() * 10_001));
+  const usableSources = useMemo(
+    () => [...new Set(sources)].filter((source) => !failedSources.has(source)).slice(0, 3),
+    [failedSources, sources],
+  );
+  const reducedMotion = useReducedMotion();
+  const animate = !reducedMotion && usableSources.length > 1;
+  const { nearby, ref } = useNearViewport<HTMLSpanElement>(animate);
+  const frames = animate && nearby ? usableSources : usableSources.slice(0, 1);
+  const previewCount = frames.length;
+  const canRotate = previewCount > 1 && frames.every((source) => loadedSources.has(source));
 
   function markFailed(source: string) {
     setFailedSources((current) => {
@@ -58,12 +58,16 @@ export function CardBackdrop({
   }
 
   return (
-    <span aria-hidden="true" className={cn("pointer-events-none absolute inset-0", className)}>
-      {usableSources.map((source, index) => (
+    <span
+      aria-hidden="true"
+      ref={ref}
+      className={cn("pointer-events-none absolute inset-0", className)}
+    >
+      {frames.map((source, index) => (
         <img
           alt=""
           className={cn(
-            "card-preview-frame absolute inset-0 size-full object-cover opacity-0 transition-transform duration-500 first:opacity-100 group-hover:scale-[1.03] group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused] motion-reduce:transform-none",
+            "card-preview-frame absolute inset-0 size-full object-cover opacity-0 transition-transform duration-500 first:opacity-100 motion-safe:group-hover:scale-[1.03] group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused]",
             imageClassName,
           )}
           data-preview-count={previewCount}

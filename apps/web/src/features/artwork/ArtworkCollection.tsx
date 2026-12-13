@@ -3,11 +3,16 @@ import type { NarrativeImageCategory, Locale } from "../../api/types";
 import { useUi } from "../../i18n";
 import { useCategoryLabel } from "../../navigation";
 import { ActionButton } from "../../shared/ui/Action";
-import { ArtworkGrid } from "../../shared/ui/ArtworkGrid";
+import { LazyAssetGrid } from "../../shared/LazyAssetGrid";
 import { SectionHeading } from "../../shared/ui/Typography";
 import { ArtworkCard } from "./ArtworkCard";
 
-const categoryOrder: NarrativeImageCategory[] = ["illustration", "background", "item", "character"];
+export const categoryOrder: NarrativeImageCategory[] = [
+  "illustration",
+  "background",
+  "item",
+  "character",
+];
 const initialArtworkCount = 7;
 
 export interface ArtworkCollectionItem {
@@ -58,8 +63,9 @@ function NarrativeImageCategorySection({
         tone={tone}
       />
       {items.length ? (
-        <ArtworkGrid>
-          {visibleItems.map((artwork) => (
+        <LazyAssetGrid
+          items={visibleItems}
+          renderItem={(artwork) => (
             <ArtworkCard
               badge={artwork.isAnimeKV ? t("artwork.animeKV") : undefined}
               category={artwork.asset.category}
@@ -72,8 +78,8 @@ function NarrativeImageCategorySection({
               thumbnailUrl={artwork.previewUrl ?? null}
               title={artworkTitle(artwork, labelCategory(artwork.asset.category))}
             />
-          ))}
-        </ArtworkGrid>
+          )}
+        />
       ) : (
         <p
           className={
@@ -121,7 +127,7 @@ export function ArtworkCollection({
   }
 
   return (
-    <div className="mt-16 grid gap-24">
+    <div className="mt-16 grid grid-cols-1 gap-24">
       {categoryOrder.map((category) => {
         const items = byCategory.get(category) ?? [];
         return (

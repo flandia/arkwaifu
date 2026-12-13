@@ -1,8 +1,9 @@
-import { useState, ViewTransition } from "react";
+import { ViewTransition } from "react";
 import type { NarrativeImageCategory, NarrativeImageAsset, Locale } from "../../api/types";
 import { assetTransitionName } from "../../api/utils";
 import { useUi } from "../../i18n";
 import { TransitionLink, useCategoryLabel } from "../../navigation";
+import { ArchiveImage, ImageFallback } from "../../shared/ui/ArchiveImage";
 import { cn } from "../../shared/ui/cn";
 import { Eyebrow } from "../../shared/ui/Typography";
 
@@ -12,49 +13,6 @@ const ratioClasses: Record<NarrativeImageCategory, string> = {
   item: "aspect-[16/10]",
   character: "aspect-[4/5]",
 };
-
-function ImageFallback() {
-  const { t } = useUi();
-  return (
-    <div className="grid size-full min-h-[inherit] place-items-center bg-paper">
-      <span className="border-2 border-ink bg-surface p-2 font-mono text-[0.67rem] font-extrabold tracking-wider uppercase">
-        {t("artwork.imageUnavailable")}
-      </span>
-    </div>
-  );
-}
-
-function ArchiveImage({
-  alt,
-  className = "size-full object-contain",
-  height,
-  priority = false,
-  src,
-  width,
-}: {
-  alt: string;
-  className?: string;
-  height: number;
-  priority?: boolean;
-  src: string;
-  width: number;
-}) {
-  const [failedUrl, setFailedUrl] = useState<string>();
-  if (failedUrl === src) return <ImageFallback />;
-  return (
-    <img
-      alt={alt}
-      className={className}
-      decoding="async"
-      fetchPriority={priority ? "high" : "auto"}
-      height={height}
-      loading={priority ? "eager" : "lazy"}
-      onError={() => setFailedUrl(src)}
-      src={src}
-      width={width}
-    />
-  );
-}
 
 export function ArtworkImage({
   artwork,
@@ -119,7 +77,7 @@ export function ArtworkCard({
   const destination = `/${locale}/assets/narrative/${category}/${encodeURIComponent(id)}`;
 
   return (
-    <article className="flex min-w-0 flex-col border-2 border-ink bg-surface text-ink [contain-intrinsic-block-size:auto_30rem] [content-visibility:auto]">
+    <article className="flex min-w-0 flex-col border-2 border-ink bg-surface text-ink">
       <TransitionLink
         aria-label={t("common.open", { name: title })}
         className={cn(

@@ -10,18 +10,21 @@
     />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <title>Arkwaifu | 明日方舟剧情与美术档案</title>
-    <!-- Google tag (gtag.js) -->
-    <script
-      async
-      src="https://www.googletagmanager.com/gtag/js?id=%VITE_GA_MEASUREMENT_ID%"
-    ></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() {
-        dataLayer.push(arguments);
+    <script type="module">
+      const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
+      if (measurementId) {
+        const tag = document.createElement("script");
+        tag.async = true;
+        tag.src =
+          "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(measurementId);
+        window.dataLayer ??= [];
+        window.gtag = function () {
+          window.dataLayer.push(arguments);
+        };
+        window.gtag("js", new Date());
+        window.gtag("config", measurementId);
+        document.head.append(tag);
       }
-      gtag("js", new Date());
-      gtag("config", "%VITE_GA_MEASUREMENT_ID%");
     </script>
   </head>
   <body>

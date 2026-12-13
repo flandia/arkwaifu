@@ -1,6 +1,12 @@
 import type { Locale, StorySummary } from "../../api/types";
 import { useUi } from "../../i18n";
 import { localeLanguageTag, TransitionLink } from "../../navigation";
+import {
+  CollectionSearch,
+  includesQuery,
+  NoMatches,
+  useCollectionQuery,
+} from "../../shared/CollectionIndex";
 import { CardBackdrop } from "../../shared/ui/CardBackdrop";
 import { Eyebrow, SectionHeading } from "../../shared/ui/Typography";
 
@@ -27,9 +33,9 @@ export function StoryRecordCard({
   const { t } = useUi();
   const backgrounds = previewUrls(story);
   return (
-    <li className="min-w-0 [contain-intrinsic-block-size:auto_14rem] [content-visibility:auto]">
+    <li className="min-w-0">
       <TransitionLink
-        className="group relative flex min-h-56 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-5 text-white no-underline"
+        className="group relative flex h-full min-h-56 flex-col justify-end overflow-hidden border-r-2 border-b-2 border-ink bg-brand p-5 text-white no-underline"
         to={`${basePath}/${encodeURIComponent(story.id)}`}
         transition="forward"
       >
@@ -105,18 +111,39 @@ export function StoryRecords({
   tone?: "light" | "dark";
 }) {
   const { t } = useUi();
+  const { query, term, setQuery } = useCollectionQuery();
   if (!stories.length) return null;
+  const visible = stories.filter((story) =>
+    includesQuery([story.name, story.code, story.id, story.tagText], term),
+  );
 
   return (
     <section className="mt-16" aria-labelledby="story-records-title">
       <SectionHeading
         eyebrow={t("story.ordered")}
-        meta={new Intl.NumberFormat(localeLanguageTag(locale)).format(stories.length)}
+        meta={
+          <span aria-live="polite">
+            {new Intl.NumberFormat(localeLanguageTag(locale)).format(visible.length)}
+          </span>
+        }
         title={t("story.title")}
         titleId="story-records-title"
         tone={tone}
       />
-      <StoryRecordGrid basePath={basePath} locale={locale} stories={stories} tone={tone} />
+      <div className="mb-5">
+        <CollectionSearch
+          label={t("story.search")}
+          placeholder={t("story.searchPlaceholder")}
+          query={query}
+          onQuery={setQuery}
+          tone={tone}
+        />
+      </div>
+      {visible.length ? (
+        <StoryRecordGrid basePath={basePath} locale={locale} stories={visible} tone={tone} />
+      ) : (
+        <NoMatches onClear={() => setQuery("")} />
+      )}
     </section>
   );
 }

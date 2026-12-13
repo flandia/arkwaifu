@@ -165,7 +165,6 @@ interface TransitionLinkProps extends LinkProps {
 function handlesClientNavigation(event: MouseEvent<HTMLAnchorElement>, target?: string): boolean {
   return (
     event.button === 0 &&
-    !event.currentTarget.hasAttribute("download") &&
     !event.metaKey &&
     !event.ctrlKey &&
     !event.shiftKey &&
@@ -185,6 +184,8 @@ export function TransitionLink({
 }: TransitionLinkProps) {
   const navigate = useNavigate();
   const [isPending, startNavigation] = useTransition();
+  const reloadDocument =
+    props.reloadDocument || (props.download != null && props.download !== false);
 
   useEffect(() => {
     if (!isPending) return;
@@ -196,7 +197,7 @@ export function TransitionLink({
 
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);
-    if (event.defaultPrevented || !handlesClientNavigation(event, target)) return;
+    if (event.defaultPrevented || reloadDocument || !handlesClientNavigation(event, target)) return;
 
     event.preventDefault();
     startNavigation(() => {
@@ -210,6 +211,7 @@ export function TransitionLink({
       {...props}
       aria-busy={isPending || undefined}
       onClick={handleClick}
+      reloadDocument={reloadDocument}
       replace={replace}
       state={state}
       target={target}
@@ -249,7 +251,7 @@ export function PageTransition({
       }}
     >
       <div className={cn("min-h-full", className)}>
-        <div className="@container/page mx-auto w-full max-w-[90rem] px-[clamp(1.25rem,4vw,4rem)] pt-[clamp(2rem,5vw,5rem)] pb-[clamp(4rem,8vw,8rem)]">
+        <div className="@container/page mx-auto w-full max-w-[90rem] px-[clamp(1.25rem,4vw,4rem)] pt-[clamp(1.25rem,3.25vw,3.5rem)] pb-[clamp(4rem,8vw,8rem)]">
           {children}
         </div>
       </div>
@@ -262,7 +264,7 @@ export function LoadingPage() {
   return (
     <ViewTransition default="none" exit="slide-down">
       <div
-        className="mx-auto grid min-h-[55vh] w-full max-w-[90rem] content-center px-[clamp(1.25rem,4vw,4rem)] pt-[clamp(2rem,5vw,5rem)] pb-[clamp(4rem,8vw,8rem)]"
+        className="mx-auto grid min-h-[55vh] w-full max-w-[90rem] content-center px-[clamp(1.25rem,4vw,4rem)] pt-[clamp(1.25rem,3.25vw,3.5rem)] pb-[clamp(4rem,8vw,8rem)]"
         aria-live="polite"
         aria-busy="true"
       >

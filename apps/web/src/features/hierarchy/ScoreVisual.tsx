@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ScoreImage, ScoreVideo } from "../../api/types";
 import { cn } from "../../shared/ui/cn";
+import { useReducedMotion } from "../../shared/useReducedMotion";
 
 /** The nested Score-directory mark used by the in-game archive navigation. */
 export function ScoreArchiveMark({ className }: { className?: string }) {
@@ -12,25 +13,6 @@ export function ScoreArchiveMark({ className }: { className?: string }) {
       <span className="absolute top-[4%] left-1/2 size-0 -translate-x-1/2 border-x-[0.8em] border-t-[1em] border-x-transparent border-t-current" />
     </span>
   );
-}
-
-function reducedMotionPreference(): boolean {
-  return (
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
-
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(reducedMotionPreference);
-
-  useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(query.matches);
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-
-  return reduced;
 }
 
 export function ScoreImageAsset({
